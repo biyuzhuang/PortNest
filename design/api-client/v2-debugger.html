@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>方案 B · 调试优先 — PortNest 接口调用设计稿</title>
+<style data-src="mock.css">
+/* PortNest 接口调用模块 · 设计稿共用样式
+   令牌对齐 src/styles/tokens.css（极光 aurora 皮肤，明/暗两套）。 */
+
+:root{
+  --surface-shell:#f3f2fa; --surface-base:#ffffff; --surface-raised:#ffffff;
+  --surface-sunken:#f7f6fc; --surface-selected:#ece9fd; --surface-hover:#f4f2fd;
+  --text-1:#16152a; --text-2:#5a5c72; --text-3:#65677a; --on-accent:#ffffff;
+  --accent:#5a4be0; --accent-soft:#eeebff; --accent-line:#d9d2fb;
+  --line:#d8d5e9; --line-strong:#c7c1e0; --line-control:#87829d;
+  --success:#0f7a4f; --warning:#9a5b00; --danger:#c22f38; --info:#1a6bb5;
+  --brand-gradient:linear-gradient(135deg,#6d5efc,#5b5ff0);
+  --h-titlebar:36px; --h-header:36px; --h-row:28px; --h-control:32px; --h-tab:32px; --h-status:26px;
+  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px;
+  --shadow-menu:0 12px 32px rgba(16,14,32,.16),0 2px 6px rgba(16,14,32,.06);
+  --shadow-modal:0 32px 80px rgba(16,14,32,.28),0 4px 14px rgba(16,14,32,.10);
+  --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:"Cascadia Mono","JetBrains Mono","Cascadia Code",Consolas,"Liberation Mono",monospace;
+}
+[data-theme="dark"]{
+  --surface-shell:#0a0912; --surface-base:#12101c; --surface-raised:#191627;
+  --surface-sunken:#07060c; --surface-selected:#241f3d; --surface-hover:#1d1a2c;
+  --text-1:#edecf7; --text-2:#b3aec8; --text-3:#948fa9; --on-accent:#12101c;
+  --accent:#a99bff; --accent-soft:#221d3b; --accent-line:#382f5e;
+  --line:#342d48; --line-strong:#41385e; --line-control:#70698b;
+  --success:#4fd6a0; --warning:#e6b45c; --danger:#ff8b93; --info:#79b8ff;
+  --brand-gradient:linear-gradient(135deg,#8f80ff,#6f6bff);
+  --shadow-menu:0 12px 32px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3);
+  --shadow-modal:0 32px 80px rgba(0,0,0,.6),0 4px 14px rgba(0,0,0,.35);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:#eceef3;color:var(--text-1);font:13px/1.5 var(--font-ui)}
+[data-theme="dark"] body{background:#07070d}
+
+/* ---------- 评审条（不属于产品界面） ---------- */
+.reviewbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:16px;
+  padding:0 22px;height:56px;background:#0e1020;color:#c6cbe0;font-size:12.5px;
+  border-bottom:1px solid #1d2136}
+.reviewbar .rb-brand{display:flex;align-items:center;gap:9px;font-weight:650;color:#fff;font-size:13px}
+.reviewbar .rb-brand i{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#8f80ff,#6f6bff);
+  display:grid;place-items:center;font:700 9px/1 var(--font-mono);color:#fff;font-style:normal}
+.reviewbar .rb-sub{color:#7d84a3;font-size:11.5px}
+.seg{display:flex;gap:2px;padding:3px;border-radius:9px;background:#191d33}
+.seg button{appearance:none;border:0;background:transparent;color:#9aa1c0;font:inherit;font-size:12px;
+  padding:6px 12px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:7px}
+.seg button i{font-style:normal;font:600 10px var(--font-mono);opacity:.7}
+.seg button.on{background:#2c3355;color:#fff}
+.seg button:not(.on):hover{background:#222741;color:#dfe3f5}
+.reviewbar .rb-spacer{flex:1}
+.rb-btn{appearance:none;border:1px solid #2a3050;background:#171b2e;color:#c6cbe0;font:inherit;font-size:12px;
+  padding:6px 11px;border-radius:7px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.rb-btn:hover{border-color:#3a4270;color:#fff}
+
+/* ---------- 舞台 ---------- */
+.wrap{padding:26px 22px 70px;overflow:hidden}
+.stage{position:relative;width:1440px;transform-origin:top left}
+.app{width:1440px;height:860px;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--surface-base);border-radius:10px;box-shadow:0 20px 64px rgba(12,16,34,.22);position:relative}
+
+/* ---------- 标题栏 ---------- */
+.titlebar{height:var(--h-titlebar);flex:none;display:flex;align-items:center;gap:10px;
+  padding:0 10px;background:var(--surface-shell);border-bottom:1px solid var(--line)}
+.titlebar .brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:12.5px;color:var(--text-1)}
+.titlebar .brand i{width:18px;height:18px;border-radius:5px;background:var(--brand-gradient);color:#fff;
+  display:grid;place-items:center;font:700 9px/1 var(--font-mono);font-style:normal}
+.titlebar .div{width:1px;height:14px;background:var(--line-strong)}
+.crumbs{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-3)}
+.crumbs b{color:var(--text-1);font-weight:550}
+.crumbs .mono{font:11.5px var(--font-mono)}
+.titlebar .right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.search-pill{height:26px;display:flex;align-items:center;gap:7px;padding:0 8px 0 9px;
+  border:1px solid var(--line);border-radius:var(--r-full);background:var(--surface-base);
+  color:var(--text-3);font-size:11.5px}
+.search-pill kbd{font:10px var(--font-mono);border:1px solid var(--line);border-radius:3px;padding:0 3px;color:var(--text-3)}
+.winbtn{width:34px;height:30px;display:grid;place-items:center;border-radius:var(--r-xs);color:var(--text-3);font-size:11px}
+
+/* ---------- 工作区骨架 ---------- */
+.workarea{flex:1;display:flex;min-height:0}
+.rail{width:54px;flex:none;display:flex;flex-direction:column;align-items:center;padding:6px 0 4px;gap:1px;
+  background:var(--surface-shell);border-right:1px solid var(--line)}
+.rail .rb{width:46px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border-radius:var(--r-sm);color:var(--text-3);font-size:10.5px;position:relative}
+.rail .rb svg{width:18px;height:18px}
+.rail .rb.on{background:var(--accent-soft);color:var(--accent);font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+.rail .sp{flex:1}
+.rail .badge-dot{position:absolute;top:8px;right:12px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+.aside{width:264px;flex:none;display:flex;flex-direction:column;min-height:0;
+  background:var(--surface-base);border-right:1px solid var(--line)}
+.aside-hd{height:var(--h-header);flex:none;display:flex;align-items:center;gap:7px;padding:0 8px 0 12px;
+  font-size:12px;font-weight:650;color:var(--text-1);border-bottom:1px solid var(--line)}
+.aside-hd .count{font:600 10.5px var(--font-ui);padding:1px 6px;border-radius:var(--r-full);
+  background:var(--surface-sunken);color:var(--text-3)}
+.aside-hd .acts{margin-left:auto;display:flex;gap:1px}
+.iconbtn{width:26px;height:26px;display:grid;place-items:center;border:0;background:transparent;
+  border-radius:var(--r-xs);color:var(--text-3);cursor:default}
+.iconbtn:hover{background:var(--surface-hover);color:var(--text-1)}
+.iconbtn svg{width:15px;height:15px}
+.aside-search{margin:6px 10px 4px;height:30px;display:flex;align-items:center;gap:7px;padding:0 8px;
+  border:1px solid var(--line-control);border-radius:var(--r-sm);color:var(--text-3);font-size:12px;
+  background:var(--surface-sunken)}
+.aside-body{flex:1;overflow:hidden;padding:2px 0 8px}
+.aside-foot{flex:none;border-top:1px solid var(--line);padding:7px 10px;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-3)}
+
+/* 树行 */
+.row{height:var(--h-row);display:flex;align-items:center;gap:6px;margin:0 6px;padding:0 8px 0 6px;
+  border-radius:var(--r-sm);color:var(--text-1);font-size:12.5px;white-space:nowrap;position:relative}
+.row .nm{overflow:hidden;text-overflow:ellipsis}
+.row .meta{margin-left:auto;font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.row .caret{width:10px;flex:none;color:var(--text-3);display:grid;place-items:center}
+.row .caret svg{width:10px;height:10px}
+.row .ico{width:14px;flex:none;display:grid;place-items:center;color:var(--text-3)}
+.row .ico svg{width:14px;height:14px}
+.row.on{background:var(--surface-selected);color:var(--accent);font-weight:550;box-shadow:inset 2px 0 0 var(--accent)}
+.row.on .ico{color:var(--accent)}
+.row.hover{background:var(--surface-hover)}
+.row.l1{padding-left:20px}.row.l2{padding-left:36px}.row.l3{padding-left:52px}
+.row.group{font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--text-3);text-transform:uppercase}
+.sep{height:1px;background:var(--line);margin:6px 12px}
+
+/* 方法徽标 */
+.m{font:600 10px/1 var(--font-mono);letter-spacing:.02em;padding:3px 5px;border-radius:var(--r-xs);flex:none}
+.m.get{color:#1a6bb5;background:rgba(26,107,181,.10)}
+.m.post{color:#0f7a4f;background:rgba(15,122,79,.10)}
+.m.put{color:#9a5b00;background:rgba(154,91,0,.12)}
+.m.del{color:#c22f38;background:rgba(194,47,56,.10)}
+.m.patch{color:#6b4bb5;background:rgba(107,75,181,.12)}
+[data-theme="dark"] .m.get{color:#7cbaff;background:rgba(124,186,255,.14)}
+[data-theme="dark"] .m.post{color:#4ed3a4;background:rgba(78,211,164,.14)}
+[data-theme="dark"] .m.put{color:#e6b45c;background:rgba(230,180,92,.14)}
+[data-theme="dark"] .m.del{color:#ff8b93;background:rgba(255,139,147,.14)}
+[data-theme="dark"] .m.patch{color:#b9a4ff;background:rgba(185,164,255,.14)}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--surface-base)}
+.sessionbar{height:var(--h-header);flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;
+  background:var(--surface-shell);border-bottom:1px solid var(--line)}
+.tabs{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.tab{height:var(--h-tab);display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:var(--r-sm);
+  font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.tab.on{background:var(--surface-base);color:var(--text-1);font-weight:550;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab .x{color:var(--text-3);font-size:11px}
+.sessionbar .right{margin-left:auto;display:flex;align-items:center;gap:4px}
+
+.btn{height:var(--h-control);display:inline-flex;align-items:center;gap:6px;padding:0 11px;
+  border:1px solid var(--line-control);border-radius:var(--r-sm);background:var(--surface-base);
+  color:var(--text-1);font:12.5px var(--font-ui);cursor:default;white-space:nowrap}
+.btn svg{width:14px;height:14px}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:550}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--text-2)}
+.btn.sm{height:26px;padding:0 8px;font-size:12px}
+.btn.danger{color:var(--danger);border-color:transparent;background:transparent}
+
+.statusbar{height:var(--h-status);flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;
+  background:var(--surface-shell);border-top:1px solid var(--line);font-size:11.5px;color:var(--text-3)}
+.statusbar .dot{width:6px;height:6px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(15,122,79,.14)}
+.statusbar .r{margin-left:auto;display:flex;gap:14px;font-variant-numeric:tabular-nums}
+.statusbar .r .mono{font-family:var(--font-mono);font-size:11px}
+
+/* ---------- 通用小件 ---------- */
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane-hd{height:32px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;
+  border-bottom:1px solid var(--line);font-size:11.5px;color:var(--text-3);font-weight:600}
+.pane-hd .r{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:400}
+.field{height:30px;display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid var(--line-control);
+  border-radius:var(--r-sm);background:var(--surface-base);font-size:12.5px;color:var(--text-1);min-width:0}
+.field.mono{font-family:var(--font-mono);font-size:12px}
+.field.sunken{background:var(--surface-sunken)}
+.field .ph{color:var(--text-3)}
+.field.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(90,75,224,.14)}
+.chip{height:22px;display:inline-flex;align-items:center;gap:5px;padding:0 8px;border-radius:var(--r-full);
+  background:var(--surface-sunken);color:var(--text-2);font-size:11.5px;white-space:nowrap}
+.chip.on{background:var(--accent-soft);color:var(--accent);font-weight:550}
+.kbd{font:10.5px var(--font-mono);border:1px solid var(--line);border-radius:3px;padding:1px 4px;color:var(--text-3)}
+.tag{height:20px;display:inline-flex;align-items:center;padding:0 6px;border-radius:var(--r-xs);
+  font-size:11px;font-weight:600;background:var(--surface-sunken);color:var(--text-2)}
+.tag.ok{color:var(--success);background:rgba(15,122,79,.10)}
+.tag.warn{color:var(--warning);background:rgba(154,91,0,.12)}
+.tag.err{color:var(--danger);background:rgba(194,47,56,.10)}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px;text-align:center}
+.empty .blk{width:46px;height:46px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center}
+.empty .blk svg{width:22px;height:22px}
+.empty h3{margin:2px 0 0;font-size:14px;font-weight:650}
+.empty p{margin:0;font-size:12px;color:var(--text-3);max-width:420px;line-height:1.7}
+
+/* 键值表 */
+.kv{display:flex;flex-direction:column;min-height:0}
+.kv-row{display:grid;grid-template-columns:18px minmax(110px,220px) 1fr 26px;align-items:center;gap:0;
+  border-bottom:1px solid var(--line);min-height:30px;font-size:12.5px}
+.kv-row.head{color:var(--text-3);font-size:11px;font-weight:600;min-height:26px;background:var(--surface-sunken)}
+.kv-row > div{padding:5px 9px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-row .ck{display:grid;place-items:center;color:var(--accent)}
+.kv-row .k{color:var(--text-1);font-family:var(--font-mono);font-size:12px}
+.kv-row .v{color:var(--text-2);font-family:var(--font-mono);font-size:12px;border-left:1px solid var(--line)}
+.kv-row .act{color:var(--text-3);display:grid;place-items:center}
+
+/* 代码 / JSON */
+.code{margin:0;padding:10px 12px;font:12px/1.72 var(--font-mono);color:var(--text-1);
+  overflow:auto;background:var(--surface-sunken);tab-size:2;white-space:pre}
+.code .k{color:var(--info)}
+.code .s{color:var(--success)}
+.code .n{color:var(--warning)}
+.code .b{color:#6b4bb5}
+.code .c{color:var(--text-3)}
+.code .p{color:var(--text-3)}
+.code .ln{color:var(--text-3);user-select:none;display:inline-block;width:26px;text-align:right;margin-right:12px}
+[data-theme="dark"] .code .b{color:#b9a4ff}
+.code-light{background:var(--surface-base)}
+
+/* 遮罩与弹窗 */
+.scrim{position:absolute;inset:0;background:rgba(10,9,18,.42);display:grid;place-items:center;z-index:40}
+.modal{width:620px;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--r-lg);
+  box-shadow:var(--shadow-modal);overflow:hidden}
+.modal-hd{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 12px}
+.modal-hd h2{margin:0;font-size:15px;font-weight:650}
+.modal-hd p{margin:3px 0 0;font-size:12px;color:var(--text-3)}
+.modal-hd .x{margin-left:auto;color:var(--text-3)}
+.modal-body{padding:0 18px 6px;display:flex;flex-direction:column;gap:12px}
+.modal-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--surface-sunken)}
+.modal-foot .r{margin-left:auto;display:flex;gap:8px}
+.lbl{font-size:11.5px;font-weight:600;color:var(--text-2);margin-bottom:5px;display:block}
+.lbl .opt{font-weight:400;color:var(--text-3);margin-left:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.hint{font-size:11.5px;color:var(--text-3);line-height:1.6}
+
+/* 设置页 */
+.settings{flex:1;display:flex;min-height:0}
+.settings-nav{width:196px;flex:none;border-right:1px solid var(--line);padding:8px;background:var(--surface-base)}
+.settings-nav .it{height:32px;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:var(--r-sm);
+  color:var(--text-2);font-size:12.5px}
+.settings-nav .it.on{background:var(--accent-soft);color:var(--accent);font-weight:550;box-shadow:inset 2px 0 0 var(--accent)}
+.settings-nav .it svg{width:14px;height:14px}
+.settings-body{flex:1;overflow:hidden;padding:16px 22px;background:var(--surface-base)}
+.settings-body h2{margin:0 0 2px;font-size:16px;font-weight:650}
+.settings-body .lead{margin:0 0 14px;font-size:12px;color:var(--text-3)}
+.card{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-base);overflow:hidden}
+.card-hd{padding:10px 12px 8px;border-bottom:1px solid var(--line);background:var(--surface-sunken)}
+.card-hd b{display:block;font-size:12.5px}
+.card-hd span{font-size:11.5px;color:var(--text-3)}
+.card-bd{padding:4px 12px 10px}
+.set-row{display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-row .txt{flex:1;min-width:0}
+.set-row .txt b{display:block;font-size:12.5px;font-weight:550}
+.set-row .txt small{display:block;font-size:11.5px;color:var(--text-3);margin-top:1px}
+.sw{width:34px;height:19px;border-radius:var(--r-full);background:var(--line-strong);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:17px}
+.sel{height:28px;min-width:120px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 8px;border:1px solid var(--line-control);border-radius:var(--r-sm);font-size:12px;color:var(--text-1)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;font-size:11px;font-weight:600;color:var(--text-3);padding:6px 10px;
+  background:var(--surface-sunken);border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--text-2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .mono{font-family:var(--font-mono);font-size:11.5px;color:var(--text-1)}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* 说明注记（贴在画面外，供评审阅读） */
+.caption{max-width:1440px;margin:14px auto 0;color:#5b6072;font-size:12px;line-height:1.75}
+.caption b{color:#22263a}
+
+/* 图标：内联 symbol + use，24 栅格、1.8 描边（与 Icon.tsx 一致） */
+svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  width:16px;height:16px;flex:none;display:inline-block;vertical-align:middle}
+svg.ic.sm{width:14px;height:14px}
+svg.ic.lg{width:18px;height:18px}
+
+/* ---------- 接口工作区通用件 ---------- */
+.reqbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.reqbar .method{height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line-control);
+  border-radius:var(--r-sm);font:600 12px var(--font-mono);color:var(--success);background:var(--surface-base);flex:none}
+.reqbar .url{flex:1;height:32px;display:flex;align-items:center;padding:0 10px;border:1px solid var(--line-control);
+  border-radius:var(--r-sm);background:var(--surface-sunken);font:12px var(--font-mono);color:var(--text-1);
+  overflow:hidden;white-space:nowrap}
+.reqbar .url .var{color:var(--warning);background:rgba(154,91,0,.10);border-radius:3px;padding:0 3px}
+.reqbar .url .base{color:var(--text-3)}
+.send{height:32px;display:flex;align-items:center;gap:7px;padding:0 14px;border:0;border-radius:var(--r-sm);
+  background:var(--accent);color:var(--on-accent);font:600 12.5px var(--font-ui);flex:none}
+
+.stabs{flex:none;display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);
+  background:var(--surface-base);height:32px}
+.stab{height:32px;display:flex;align-items:center;gap:6px;padding:0 9px;font-size:12px;color:var(--text-2);
+  position:relative;white-space:nowrap}
+.stab.on{color:var(--text-1);font-weight:600}
+.stab.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
+.stab .n{font:600 10px var(--font-ui);padding:0 4px;border-radius:var(--r-full);background:var(--surface-sunken);color:var(--text-3)}
+.stab.on .n{background:var(--accent-soft);color:var(--accent)}
+
+.split{flex:1;display:flex;min-height:0;min-width:0}
+.split.col{flex-direction:column}
+.gutter{flex:none;background:var(--line);position:relative}
+.gutter.h{height:1px}
+.gutter.v{width:1px}
+.resp-hd{flex:none;height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--text-2);background:var(--surface-base)}
+.resp-hd .stat{font-weight:650;color:var(--success)}
+.resp-hd .r{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--text-3);font-size:11.5px;font-variant-numeric:tabular-nums}
+.resp-hd .r .mono{font-family:var(--font-mono);font-size:11px}
+.tabsel{display:flex;align-items:center;gap:2px}
+.tabsel .it{height:22px;display:flex;align-items:center;padding:0 8px;border-radius:var(--r-xs);font-size:11.5px;color:var(--text-3)}
+.tabsel .it.on{background:var(--surface-sunken);color:var(--text-1);font-weight:550}
+
+/* 环境胶囊 */
+.env{height:26px;display:flex;align-items:center;gap:7px;padding:0 7px 0 9px;border:1px solid var(--line);
+  border-radius:var(--r-full);background:var(--surface-base);font-size:11.5px;color:var(--text-2)}
+.env .d{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.env b{color:var(--text-1);font-weight:600}
+
+/* 历史 / 运行抽屉 */
+.drawer{flex:none;border-top:1px solid var(--line);background:var(--surface-base)}
+.drawer-hd{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:11.5px;
+  color:var(--text-3);font-weight:600}
+.drawer-hd .r{margin-left:auto;display:flex;gap:8px;font-weight:400}
+.hrow{height:28px;display:flex;align-items:center;gap:9px;padding:0 12px;font-size:12px;color:var(--text-2)}
+.hrow.on{background:var(--surface-selected);color:var(--accent);box-shadow:inset 2px 0 0 var(--accent)}
+.hrow .tm{margin-left:auto;font:11px var(--font-mono);color:var(--text-3);font-variant-numeric:tabular-nums}
+
+</style>
+<style>
+  /* 方案 B 专属：单请求流 */
+  .composer{flex:none;padding:12px 14px;border-bottom:1px solid var(--line);background:var(--surface-base)}
+  .composer .line{display:flex;align-items:center;gap:8px}
+  .composer .urlbig{flex:1;height:38px;display:flex;align-items:center;gap:0;padding:0 12px;
+    border:1px solid var(--accent);border-radius:var(--r-sm);background:var(--surface-base);
+    box-shadow:0 0 0 3px rgba(90,75,224,.14);font:13px var(--font-mono);color:var(--text-1);overflow:hidden;white-space:nowrap}
+  .composer .urlbig .var{color:var(--warning);background:rgba(154,91,0,.10);border-radius:3px;padding:0 3px}
+  .composer .hintline{margin-top:7px;display:flex;align-items:center;gap:10px;font-size:11.5px;color:var(--text-3)}
+  .palette{width:640px;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--r-lg);
+    box-shadow:var(--shadow-modal);overflow:hidden}
+  .palette .pin{display:flex;align-items:center;gap:9px;padding:12px 14px;border-bottom:1px solid var(--line)}
+  .palette .pin .q{flex:1;font-size:13.5px;color:var(--text-3)}
+  .palette .grp{padding:8px 14px 4px;font-size:10.5px;font-weight:650;letter-spacing:.06em;color:var(--text-3);text-transform:uppercase}
+  .palette .it{height:34px;display:flex;align-items:center;gap:10px;padding:0 14px;font-size:12.5px;color:var(--text-1)}
+  .palette .it.on{background:var(--surface-selected);color:var(--accent);box-shadow:inset 2px 0 0 var(--accent)}
+  .palette .it .r{margin-left:auto;font-size:11px;color:var(--text-3)}
+  .palette .foot{display:flex;gap:14px;padding:8px 14px;border-top:1px solid var(--line);background:var(--surface-sunken);font-size:11px;color:var(--text-3)}
+  .sheet{width:320px;flex:none;border-left:1px solid var(--line);background:var(--surface-base);display:flex;flex-direction:column}
+  .sheet .hd{padding:12px 14px 8px;border-bottom:1px solid var(--line)}
+  .sheet .hd b{font-size:12.5px}
+  .sheet .hd p{margin:2px 0 0;font-size:11.5px;color:var(--text-3)}
+  .sheet .bd{padding:10px 14px;display:flex;flex-direction:column;gap:12px;flex:1}
+  .sheet .ft{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:8px}
+  .term{flex:1;background:var(--surface-sunken);padding:12px 14px;font:12px/1.72 var(--font-mono);color:var(--text-1);overflow:hidden}
+  .term .c{color:var(--success)}.term .p{color:var(--text-3)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 7l5 5-5 5M12.5 17H20"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-api" viewBox="0 0 24 24"><path d="M9 4H7v16h2M15 4h2v16h-2"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.2 4.2l1.9 1.9M17.9 17.9l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.2 19.8l1.9-1.9M17.9 6.1l1.9-1.9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4.5 12.5l15-7.5-5 15-2.6-5.6z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4.2-2.9 7.7-7 9-4.1-1.3-7-4.8-7-9V6z"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></symbol>
+  <symbol id="i-code" viewBox="0 0 24 24"><path d="M8.5 8L5 12l3.5 4M15.5 8L19 12l-3.5 4"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.4 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.1 8.4 12S9.6 5.9 12 3.5z"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+</svg>
+
+<div class="reviewbar">
+  <div class="rb-brand"><i>PN</i>方案 B · 调试优先</div>
+  <div class="rb-sub">先发出去，再决定要不要存：命令面板与单行 composer 是主路径</div>
+  <div class="seg">
+    <button data-screen="entry"><i>01</i>入口</button>
+    <button data-screen="create"><i>02</i>新建</button>
+    <button data-screen="workspace"><i>03</i>工作区</button>
+    <button data-screen="settings"><i>04</i>设置</button>
+  </div>
+  <div class="rb-spacer"></div>
+  <button class="rb-btn" data-toggle-theme>☀ 浅色</button>
+  <a class="rb-btn" href="index.html">← 返回对比</a>
+</div>
+
+<div class="wrap">
+<div class="stage">
+
+<!-- ============================ 01 入口 ============================ -->
+<section class="screen" data-screen="entry">
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><svg class="ic sm"><use href="#i-terminal"/></svg><b>web-01.prod</b><span class="mono">root@10.0.2.11:22</span></div>
+      <div class="right">
+        <div class="search-pill"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索或发起请求</span><kbd>Ctrl K</kbd></div>
+        <div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div>
+      </div>
+    </div>
+    <div class="workarea">
+      <nav class="rail">
+        <div class="rb"><svg class="ic lg"><use href="#i-folder"/></svg>资产</div>
+        <div class="rb on"><svg class="ic lg"><use href="#i-terminal"/></svg>终端</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-db"/></svg>数据库</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-api"/></svg>接口<span class="badge-dot"></span></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-ai"/></svg>AI</div>
+        <div class="sp"></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-gear"/></svg>设置</div>
+      </nav>
+      <main class="main">
+        <div class="sessionbar">
+          <div class="tabs"><div class="tab on"><svg class="ic sm"><use href="#i-terminal"/></svg>web-01.prod<span class="x">✕</span></div></div>
+          <div class="right"><span class="chip">跳板 无</span><div class="env"><span class="d" style="background:var(--success)"></span>已连接</div></div>
+        </div>
+        <div class="term">
+          <div><span class="p">root@web-01:~#</span> systemctl status api-gateway</div>
+          <div class="p">● api-gateway.service - Edge gateway</div>
+          <div class="p">     Active: active (running) since Tue 2026-12-01 09:12:04 CST</div>
+          <div class="p">   Main PID: 2141 (api-gateway)</div>
+          <div><span class="p">root@web-01:~#</span> curl -s localhost:8080/health</div>
+          <div class="c">{"status":"ok","uptime":8123}</div>
+          <div><span class="p">root@web-01:~#</span> <span style="opacity:.6">▌</span></div>
+        </div>
+      </main>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>已连接 web-01.prod</span>
+      <span class="r"><span>24ms</span><span class="mono">120×30</span><span class="mono">UTF-8</span><span>v0.7.0</span></span>
+    </div>
+
+    <div class="scrim" style="align-items:flex-start;padding-top:74px">
+      <div class="palette">
+        <div class="pin">
+          <svg class="ic"><use href="#i-search"/></svg>
+          <div class="q">输入 URL、粘贴 cURL，或搜索已保存的请求…</div>
+          <span class="kbd">Esc</span>
+        </div>
+        <div class="grp">快速发起</div>
+        <div class="it on"><svg class="ic sm"><use href="#i-send"/></svg><span>直接发送</span><span class="r"><span class="m get" style="margin-right:6px">GET</span>http://127.0.0.1:8080/health</span></div>
+        <div class="it"><svg class="ic sm"><use href="#i-import"/></svg><span>粘贴 cURL 并解析</span><span class="r">自动识别方法 / 头 / 体</span></div>
+        <div class="grp">已保存的请求</div>
+        <div class="it"><span class="m get">GET</span><span>获取用户列表</span><span class="r">示例 API / 用户服务</span></div>
+        <div class="it"><span class="m post">POST</span><span>创建用户</span><span class="r">示例 API / 用户服务</span></div>
+        <div class="grp">最近</div>
+        <div class="it"><span class="m get">GET</span><span class="mono" style="font-size:11.5px">/v1/orders?state=paid</span><span class="r">12 分钟前 · 200 · 41ms</span></div>
+        <div class="it"><span class="m post">POST</span><span class="mono" style="font-size:11.5px">/v1/auth/login</span><span class="r">1 小时前 · 401 · 12ms</span></div>
+        <div class="foot"><span><span class="kbd">↑↓</span> 选择</span><span><span class="kbd">Enter</span> 打开</span><span><span class="kbd">Ctrl Enter</span> 直接发送</span><span style="margin-left:auto">未保存的请求不会进历史</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 02 新建（快速发起） ============================ -->
+<section class="screen" data-screen="create" hidden>
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><svg class="ic sm"><use href="#i-api"/></svg><b>接口</b><span>/</span><span>未保存的请求</span></div>
+      <div class="right">
+        <div class="search-pill"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索或发起请求</span><kbd>Ctrl K</kbd></div>
+        <div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div>
+      </div>
+    </div>
+    <div class="workarea">
+      <nav class="rail">
+        <div class="rb"><svg class="ic lg"><use href="#i-folder"/></svg>资产</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-terminal"/></svg>终端</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-db"/></svg>数据库</div>
+        <div class="rb on"><svg class="ic lg"><use href="#i-api"/></svg>接口</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-ai"/></svg>AI</div>
+        <div class="sp"></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-gear"/></svg>设置</div>
+      </nav>
+      <main class="main">
+        <div class="sessionbar">
+          <div class="tabs">
+            <div class="tab on"><svg class="ic sm"><use href="#i-play"/></svg>快速发起<span class="x">✕</span></div>
+            <div class="tab"><span class="m get">GET</span>获取用户列表<span class="x">✕</span></div>
+          </div>
+          <div class="right">
+            <span class="chip">未保存</span>
+            <button class="btn ghost sm"><svg class="ic sm"><use href="#i-code"/></svg>生成代码</button>
+          </div>
+        </div>
+
+        <div class="composer">
+          <div class="line">
+            <div class="method" style="height:38px"><span class="m post">POST</span><span style="color:var(--text-3)">▾</span></div>
+            <div class="urlbig"><span style="color:var(--text-2)">http://127.0.0.1:8080</span><span>/v1/users</span><span style="color:var(--text-3)">?notify=</span><span class="var">{{notify}}</span></div>
+            <button class="send" style="height:38px;padding:0 16px"><svg class="ic sm"><use href="#i-send"/></svg>发送</button>
+          </div>
+          <div class="hintline">
+            <span>请求会立刻发出，不写历史</span><span style="color:var(--line-strong)">|</span>
+            <span>变量解析：<b style="color:var(--text-2);font-weight:550">{{notify}} → true</b></span>
+            <span style="color:var(--line-strong)">|</span>
+            <span><span class="kbd">Ctrl S</span> 保存到集合</span>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="pane" style="flex:1;border-right:1px solid var(--line)">
+            <div class="stabs" style="border-bottom:1px solid var(--line)">
+              <div class="stab on">请求体<span class="n">JSON</span></div>
+              <div class="stab">参数<span class="n">1</span></div>
+              <div class="stab">请求头<span class="n">4</span></div>
+              <div class="stab">鉴权</div>
+            </div>
+            <pre class="code" style="flex:1;background:var(--surface-base)"><span class="ln">1</span><span class="p">{</span>
+<span class="ln">2</span>  <span class="k">"name"</span><span class="p">:</span> <span class="s">"沈知白"</span><span class="p">,</span>
+<span class="ln">3</span>  <span class="k">"email"</span><span class="p">:</span> <span class="s">"shen@portnest.dev"</span><span class="p">,</span>
+<span class="ln">4</span>  <span class="k">"role"</span><span class="p">:</span> <span class="s">"member"</span><span class="p">,</span>
+<span class="ln">5</span>  <span class="k">"team_id"</span><span class="p">:</span> <span class="n">7</span>
+<span class="ln">6</span><span class="p">}</span></pre>
+          </div>
+          <div class="sheet">
+            <div class="hd">
+              <b>保存到集合</b>
+              <p>保存后可在集合运行器里批量执行</p>
+            </div>
+            <div class="bd">
+              <div>
+                <label class="lbl">集合</label>
+                <div class="field" style="justify-content:space-between"><span>示例 API / 用户服务</span><span style="color:var(--text-3)">▾</span></div>
+              </div>
+              <div>
+                <label class="lbl">名称</label>
+                <div class="field focus">创建用户</div>
+              </div>
+              <div>
+                <label class="lbl">变量<span class="opt">可选</span></label>
+                <div class="hint">检测到未定义变量 <code class="mono">{{team_id}}</code>，保存时会提示补齐。</div>
+              </div>
+              <div class="card" style="margin-top:2px">
+                <div class="card-hd"><b>示例响应</b><span>可选：把当前响应存为示例，供文档与断言使用</span></div>
+                <div class="card-bd" style="padding:8px 12px 10px">
+                  <div class="hint">201 Created · 1.02 KB · 132 ms</div>
+                </div>
+              </div>
+            </div>
+            <div class="ft">
+              <button class="btn ghost" style="flex:1">不保存</button>
+              <button class="btn primary" style="flex:1">保存</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>快速发起 · 未保存</span>
+      <span class="r"><span>目标 127.0.0.1:8080</span><span class="mono">POST /v1/users</span><span>v0.7.0</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 03 工作区 ============================ -->
+<section class="screen" data-screen="workspace" hidden>
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><svg class="ic sm"><use href="#i-api"/></svg><b>示例 API</b><span>/</span><span>订单服务</span><span>/</span><span>订单列表</span></div>
+      <div class="right">
+        <div class="search-pill"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索或发起请求</span><kbd>Ctrl K</kbd></div>
+        <div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div>
+      </div>
+    </div>
+    <div class="workarea">
+      <nav class="rail">
+        <div class="rb"><svg class="ic lg"><use href="#i-folder"/></svg>资产</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-terminal"/></svg>终端</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-db"/></svg>数据库</div>
+        <div class="rb on"><svg class="ic lg"><use href="#i-api"/></svg>接口</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-ai"/></svg>AI</div>
+        <div class="sp"></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-gear"/></svg>设置</div>
+      </nav>
+      <main class="main">
+        <div class="sessionbar">
+          <div class="tabs">
+            <div class="tab on"><span class="m get">GET</span>订单列表<span class="x">✕</span></div>
+            <div class="tab"><svg class="ic sm"><use href="#i-play"/></svg>快速发起<span class="x">✕</span></div>
+            <div class="tab"><span class="m post">POST</span>创建用户<span class="x">✕</span></div>
+          </div>
+          <div class="right">
+            <button class="btn ghost sm"><svg class="ic sm"><use href="#i-code"/></svg>生成代码</button>
+            <button class="btn ghost sm"><svg class="ic sm"><use href="#i-ai"/></svg>解释响应</button>
+            <div class="env"><span class="d"></span>环境 <b>预发</b><span style="color:var(--text-3)">▾</span></div>
+          </div>
+        </div>
+
+        <div class="composer" style="padding-bottom:10px">
+          <div class="line">
+            <div class="method" style="height:36px"><span class="m get">GET</span><span style="color:var(--text-3)">▾</span></div>
+            <div class="urlbig" style="height:36px"><span style="color:var(--text-2)">{{baseUrl}}</span><span>/v1/orders</span><span style="color:var(--text-3)">?state=</span><span class="var">{{state}}</span></div>
+            <button class="btn" style="height:36px"><svg class="ic sm"><use href="#i-save"/></svg></button>
+            <button class="send" style="height:36px;padding:0 16px"><svg class="ic sm"><use href="#i-send"/></svg>发送</button>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="pane" style="flex:1.05;border-right:1px solid var(--line)">
+            <div class="pane-hd">请求<span class="r"><span class="chip on">参数 1</span><span class="chip">头 4</span><span class="chip">体 0</span><span class="chip">鉴权</span></span></div>
+            <div class="kv">
+              <div class="kv-row head"><div></div><div>键</div><div>值</div><div></div></div>
+              <div class="kv-row"><div class="ck"><svg class="ic sm"><use href="#i-check"/></svg></div><div class="k">state</div><div class="v"><span style="color:var(--warning)">{{state}}</span></div><div class="act"><svg class="ic sm"><use href="#i-close"/></svg></div></div>
+              <div class="kv-row"><div class="ck" style="color:var(--text-3)"></div><div class="k" style="color:var(--text-3)">添加参数…</div><div class="v"></div><div class="act"></div></div>
+            </div>
+            <div class="pane-hd" style="border-top:1px solid var(--line)">断言<span class="r"><span class="tag ok">3 通过</span><span class="tag">1 跳过</span></span></div>
+            <div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-2)">
+              <div><svg class="ic sm" style="color:var(--success)"><use href="#i-check"/></svg> 状态码等于 200</div>
+              <div><svg class="ic sm" style="color:var(--success)"><use href="#i-check"/></svg> 响应时间 &lt; 500ms</div>
+              <div><svg class="ic sm" style="color:var(--success)"><use href="#i-check"/></svg> <span class="mono" style="font-size:11.5px">$.data[*].id</span> 存在</div>
+              <div style="color:var(--text-3)"><svg class="ic sm"><use href="#i-clock"/></svg> <span class="mono" style="font-size:11.5px">$.data[*].created_at</span> 跳过（未返回）</div>
+            </div>
+          </div>
+          <div class="pane" style="flex:1.45">
+            <div class="resp-hd">
+              <span class="stat">200 OK</span>
+              <span class="tag ok">2.06 KB</span>
+              <span class="tag">124 ms</span>
+              <div class="tabsel" style="margin-left:8px"><div class="it on">响应体</div><div class="it">头 12</div><div class="it">实际请求</div><div class="it">时间线</div></div>
+              <div class="r"><span class="mono">JSON</span><span>美化</span><span>复制</span></div>
+            </div>
+            <pre class="code"><span class="ln">1</span><span class="p">{</span>
+<span class="ln">2</span>  <span class="k">"data"</span><span class="p">: [</span>
+<span class="ln">3</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">9001</span><span class="p">,</span> <span class="k">"user"</span><span class="p">:</span> <span class="s">"林晚"</span><span class="p">,</span> <span class="k">"amount"</span><span class="p">:</span> <span class="n">248.00</span><span class="p">,</span> <span class="k">"state"</span><span class="p">:</span> <span class="s">"paid"</span> <span class="p">},</span>
+<span class="ln">4</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">9002</span><span class="p">,</span> <span class="k">"user"</span><span class="p">:</span> <span class="s">"周叙"</span><span class="p">,</span> <span class="k">"amount"</span><span class="p">:</span> <span class="n">1024.50</span><span class="p">,</span> <span class="k">"state"</span><span class="p">:</span> <span class="s">"paid"</span> <span class="p">},</span>
+<span class="ln">5</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">9003</span><span class="p">,</span> <span class="k">"user"</span><span class="p">:</span> <span class="s">"沈知白"</span><span class="p">,</span> <span class="k">"amount"</span><span class="p">:</span> <span class="n">88.00</span><span class="p">,</span> <span class="k">"state"</span><span class="p">:</span> <span class="s">"paid"</span> <span class="p">}</span>
+<span class="ln">6</span>  <span class="p">],</span>
+<span class="ln">7</span>  <span class="k">"cursor"</span><span class="p">:</span> <span class="s">"eyJpZCI6OTAwM30="</span><span class="p">,</span>
+<span class="ln">8</span>  <span class="k">"has_more"</span><span class="p">:</span> <span class="b">true</span>
+<span class="ln">9</span><span class="p">}</span></pre>
+          </div>
+        </div>
+
+        <div class="drawer" style="height:132px">
+          <div class="drawer-hd">历史<span class="r"><span>今天</span><span>仅看此请求</span><span class="kbd">Ctrl H</span></span></div>
+          <div class="hrow on"><span class="m get">GET</span><span class="mono" style="font-size:11.5px">/v1/orders?state=paid</span><span class="tag ok">200</span><span class="tm">124ms · 刚刚</span></div>
+          <div class="hrow"><span class="m get">GET</span><span class="mono" style="font-size:11.5px">/v1/orders?state=paid</span><span class="tag ok">200</span><span class="tm">98ms · 3 分钟前</span></div>
+          <div class="hrow"><span class="m get">GET</span><span class="mono" style="font-size:11.5px">/v1/orders?state=sent</span><span class="tag warn">429</span><span class="tm">61ms · 8 分钟前</span></div>
+        </div>
+      </main>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>已连接 <b style="color:var(--text-2);font-weight:550">staging.portnest.dev</b></span>
+      <span>断言 3/4 通过</span>
+      <span class="r"><span>124ms</span><span class="mono">2.06 KB</span><span class="mono">HTTP/2</span><span>v0.7.0</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 04 设置 ============================ -->
+<section class="screen" data-screen="settings" hidden>
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><b>设置</b><span>/</span><span>接口调用</span></div>
+      <div class="right"><div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div></div>
+    </div>
+    <div class="workarea">
+      <div class="settings">
+        <div class="settings-nav">
+          <div class="it"><svg class="ic"><use href="#i-gear"/></svg>通用</div>
+          <div class="it"><svg class="ic"><use href="#i-globe"/></svg>外观与主题</div>
+          <div class="it"><svg class="ic"><use href="#i-terminal"/></svg>SSH / 终端</div>
+          <div class="it"><svg class="ic"><use href="#i-db"/></svg>数据库</div>
+          <div class="it on"><svg class="ic"><use href="#i-api"/></svg>接口调用</div>
+          <div class="it"><svg class="ic"><use href="#i-ai"/></svg>AI 助手</div>
+          <div class="it"><svg class="ic"><use href="#i-clock"/></svg>快捷键</div>
+          <div class="it"><svg class="ic"><use href="#i-doc"/></svg>关于</div>
+        </div>
+        <div class="settings-body">
+          <h2>接口调用</h2>
+          <p class="lead">这一版把「发起」放在第一位：命令面板、快速发起、历史都围绕一次调试的完整闭环。</p>
+
+          <div class="cols2">
+            <div class="card">
+              <div class="card-hd"><b>快速发起</b><span>命令面板与 composer 的行为</span></div>
+              <div class="card-bd">
+                <div class="set-row"><div class="txt"><b>未保存请求也写入历史</b><small>关闭后只有保存过的请求才留痕</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>回车即发送</b><small>关闭后回车只是换行</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>自动解析粘贴的 cURL</b><small>识别方法、头、请求体与 cookie</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>命令面板默认落点</b><small>打开 Ctrl K 时优先搜索的内容</small></div><div class="sel">最近请求 ▾</div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-hd"><b>网络与安全</b><span>请求从 Rust 侧发出，不经过 webview</span></div>
+              <div class="card-bd">
+                <div class="set-row"><div class="txt"><b>超时时间</b><small>快速发起默认值</small></div><div class="sel">30 秒 ▾</div></div>
+                <div class="set-row"><div class="txt"><b>校验 TLS 证书</b><small>自签环境可单独为某个集合关闭</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>允许访问内网 / 本机</b><small>127.0.0.1、局域网、链路本地</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>危险请求二次确认</b><small>DELETE、以及指向生产环境的写操作</small></div><span class="sw on"></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:14px">
+            <div class="card-hd"><b>快捷键</b><span>与终端、数据库模块保持一套规则</span></div>
+            <div class="card-bd" style="padding-top:2px">
+              <table class="tbl">
+                <tr><th style="width:200px">动作</th><th style="width:180px">快捷键</th><th>说明</th></tr>
+                <tr><td>打开命令面板</td><td class="mono">Ctrl K</td><td>搜索请求 / 直接输入 URL / 粘贴 cURL</td></tr>
+                <tr><td>发送请求</td><td class="mono">Ctrl Enter</td><td>在 URL 输入框或请求体里都生效</td></tr>
+                <tr><td>保存到集合</td><td class="mono">Ctrl S</td><td>未保存的请求会弹出保存面板</td></tr>
+                <tr><td>切换请求 / 响应焦点</td><td class="mono">Ctrl Tab</td><td>当前所在的半屏高亮 2px 强调色</td></tr>
+                <tr><td>打开历史抽屉</td><td class="mono">Ctrl H</td><td>按请求过滤或按时间浏览</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>设置已自动保存</span>
+      <span class="r"><span>配置文件 · 本机</span><span class="mono">v0.7.0</span></span>
+    </div>
+  </div>
+</section>
+
+</div><!-- /stage -->
+<p class="caption"><b>方案 B 要点：</b>不要求先建集合，默认路径是「Ctrl K → 输入 URL 或粘贴 cURL → 回车发出」，保存是事后的可选动作；工作区是 composer + 左右分栏 + 底部历史抽屉。适合把接口调用当成调试动作、而不是文档资产的用户。</p>
+</div>
+
+<script data-src="mock.js">
+/* 设计稿交互：屏幕切换 / 明暗切换 / 自适应缩放。纯评审用，不属于产品代码。 */
+(() => {
+  const stage = document.querySelector(".stage");
+  const wrap = document.querySelector(".wrap");
+
+  const fit = () => {
+    if (!stage || !wrap) return;
+    const available = Math.max(760, window.innerWidth - 44);
+    const scale = Math.min(1, available / 1440);
+    stage.style.transform = `scale(${scale})`;
+    wrap.style.height = `${Math.round(860 * scale + 96)}px`;
+  };
+  window.addEventListener("resize", fit);
+  fit();
+
+  const buttons = [...document.querySelectorAll(".seg button[data-screen]")];
+  const screens = [...document.querySelectorAll(".screen")];
+
+  const activate = (name) => {
+    screens.forEach(el => { el.hidden = el.dataset.screen !== name; });
+    buttons.forEach(el => el.classList.toggle("on", el.dataset.screen === name));
+  };
+  buttons.forEach(btn => btn.addEventListener("click", () => activate(btn.dataset.screen)));
+  const requested = new URLSearchParams(location.search).get("screen");
+  const initial = screens.find(el => el.dataset.screen === requested)?.dataset.screen;
+  if (screens.length) activate(initial || screens[0].dataset.screen);
+
+  const themeParam = new URLSearchParams(location.search).get("theme");
+  if (themeParam === "dark") {
+    document.documentElement.dataset.theme = "dark";
+    document.querySelectorAll("[data-toggle-theme]").forEach(b => { b.textContent = "☾ 深色"; });
+  }
+
+  document.querySelectorAll("[data-toggle-theme]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      btn.textContent = next === "dark" ? "☾ 深色" : "☀ 浅色";
+      fit();
+    });
+  });
+
+  window.addEventListener("keydown", event => {
+    if (event.target instanceof HTMLInputElement) return;
+    const index = Number(event.key);
+    if (index >= 1 && index <= buttons.length) buttons[index - 1].click();
+  });
+})();
+
+</script>
+</body>
+</html>

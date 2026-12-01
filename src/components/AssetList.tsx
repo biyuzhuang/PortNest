@@ -277,27 +277,21 @@ export const AssetList: Component<AssetListProps> = (props) => {
   const openContextMenu = (event: MouseEvent) => {
     event.preventDefault();
     setConnectionMenu(null);
-    const width = 190;
-    const height = 152;
-    setContextMenu({
-      x: Math.max(6, Math.min(event.clientX, window.innerWidth - width - 6)),
-      y: Math.max(6, Math.min(event.clientY, window.innerHeight - height - 6)),
-    });
+    // 直接传光标坐标，落点由 AssetContextMenu 按真实尺寸翻转/限高
+    setContextMenu({ x: event.clientX, y: event.clientY });
   };
 
   const openConnectionMenu = (event: MouseEvent, connection: ConnectionRecord) => {
     event.preventDefault();
     event.stopPropagation();
-    const width = 286;
-    const height = 430;
     if (!selectedIds().has(connection.id)) {
       setSelectedIds(new Set([connection.id]));
       setSelectionAnchorId(connection.id);
     }
     setContextMenu(null);
     setConnectionMenu({
-      x: Math.max(6, Math.min(event.clientX, window.innerWidth - width - 6)),
-      y: Math.max(6, Math.min(event.clientY, window.innerHeight - height - 6)),
+      x: event.clientX,
+      y: event.clientY,
       connection,
     });
   };

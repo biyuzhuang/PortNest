@@ -6,7 +6,7 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::Arc;
 use uuid::Uuid;
 
@@ -32,6 +32,7 @@ use tauri::{Emitter, Manager};
 use tauri_plugin_clipboard_manager::ClipboardExt;
 
 pub mod ai;
+pub mod api_client;
 pub mod dashboard;
 pub mod database_admin;
 pub mod mysql_admin;
@@ -145,6 +146,10 @@ struct SftpSessionInfo {
     handle: Arc<dyn SftpHandle>,
     lease_key: String,
     lease_owner: String,
+    /// 该通道上仍在排队/进行的传输数量，用于「有传输时不立即关闭通道」
+    active_transfers: Arc<AtomicUsize>,
+    /// 是否已请求延迟关闭（避免重复触发关闭流程）
+    closing: Arc<AtomicBool>,
 }
 
 /// SFTP 会话管理器
@@ -167,6 +172,26 @@ impl Drop for SftpTransferPermit {
         *active = active.saturating_sub(1);
         drop(active);
         self.manager.queue_notify.notify_waiters();
+    }
+}
+
+/// 单次传输在所属 SFTP 通道上的计数守卫（drop 时自动减一）
+struct SftpTransferGuard {
+    manager: Option<Arc<SftpManager>>,
+    sftp_id: String,
+    tracked: bool,
+}
+
+impl Drop for SftpTransferGuard {
+    fn drop(&mut self) {
+        if !self.tracked {
+            return;
+        }
+        if let Some(manager) = self.manager.take() {
+            if let Some(session) = manager.sessions.read().get(&self.sftp_id) {
+                session.active_transfers.fetch_sub(1, Ordering::AcqRel);
+            }
+        }
     }
 }
 
@@ -197,6 +222,8 @@ impl SftpManager {
                 handle,
                 lease_key,
                 lease_owner,
+                active_transfers: Arc::new(AtomicUsize::new(0)),
+                closing: Arc::new(AtomicBool::new(false)),
             },
         );
     }
@@ -221,6 +248,38 @@ impl SftpManager {
 
     fn remove(&self, sftp_id: &str) {
         self.sessions.write().remove(sftp_id);
+    }
+
+    /// 标记该通道上有一次传输开始（含排队等待阶段）。
+    /// 返回的守卫在 drop 时自动计数减一，命令中途任意路径返回都能正确回收。
+    fn begin_transfer(self: &Arc<Self>, sftp_id: &str) -> SftpTransferGuard {
+        let tracked = {
+            let sessions = self.sessions.read();
+            sessions.get(sftp_id).map(|session| {
+                session.active_transfers.fetch_add(1, Ordering::AcqRel);
+            })
+        };
+        SftpTransferGuard {
+            manager: Some(self.clone()),
+            sftp_id: sftp_id.to_string(),
+            tracked: tracked.is_some(),
+        }
+    }
+
+    fn active_transfers(&self, sftp_id: &str) -> usize {
+        self.sessions
+            .read()
+            .get(sftp_id)
+            .map(|session| session.active_transfers.load(Ordering::Acquire))
+            .unwrap_or(0)
+    }
+
+    /// 尝试接管一次延迟关闭；已经有人接管时返回 false。
+    fn claim_deferred_close(&self, sftp_id: &str) -> bool {
+        match self.sessions.read().get(sftp_id) {
+            Some(session) => !session.closing.swap(true, Ordering::AcqRel),
+            None => false,
+        }
     }
 
     fn register_transfer(&self, transfer_id: String, token: CancellationToken) {
@@ -2608,6 +2667,9 @@ pub async fn sftp_download(
         .sftp_manager
         .get(&sftp_id)
         .ok_or_else(|| "SFTP 会话未找到".to_string())?;
+    // 传输期间持有通道计数守卫：即使前端因为切换会话请求关闭通道，
+    // 后端也会等这次传输结束后再真正关闭。
+    let _transfer_guard = state.sftp_manager.begin_transfer(&sftp_id);
     let connection_id = state
         .sftp_manager
         .connection_id(&sftp_id)
@@ -2878,6 +2940,9 @@ pub async fn sftp_upload(
         .sftp_manager
         .get(&sftp_id)
         .ok_or_else(|| "SFTP 会话未找到".to_string())?;
+    // 传输期间持有通道计数守卫：即使前端因为切换会话请求关闭通道，
+    // 后端也会等这次传输结束后再真正关闭。
+    let _transfer_guard = state.sftp_manager.begin_transfer(&sftp_id);
     let connection_id = state
         .sftp_manager
         .connection_id(&sftp_id)
@@ -3146,6 +3211,9 @@ pub async fn sftp_download_directory(
         .sftp_manager
         .get(&sftp_id)
         .ok_or_else(|| "SFTP 会话未找到".to_string())?;
+    // 传输期间持有通道计数守卫：即使前端因为切换会话请求关闭通道，
+    // 后端也会等这次传输结束后再真正关闭。
+    let _transfer_guard = state.sftp_manager.begin_transfer(&sftp_id);
     let connection_id = state
         .sftp_manager
         .connection_id(&sftp_id)
@@ -3422,6 +3490,9 @@ pub async fn sftp_upload_directory(
         .sftp_manager
         .get(&sftp_id)
         .ok_or_else(|| "SFTP 会话未找到".to_string())?;
+    // 传输期间持有通道计数守卫：即使前端因为切换会话请求关闭通道，
+    // 后端也会等这次传输结束后再真正关闭。
+    let _transfer_guard = state.sftp_manager.begin_transfer(&sftp_id);
     let connection_id = state
         .sftp_manager
         .connection_id(&sftp_id)
@@ -4030,6 +4101,34 @@ pub async fn sftp_rename(
 /// 复用 Shell 的会话（open_sftp_for_shell）只关闭 SFTP 通道，不影响终端。
 #[tauri::command]
 pub async fn close_sftp(state: tauri::State<'_, AppState>, sftp_id: String) -> Result<(), String> {
+    // 通道上仍有排队/进行中的传输时，前端可能因为切换会话、收起面板而请求关闭；
+    // 这里改为「等传输结束后再关」，保证后台传输不会被打断。
+    if state.sftp_manager.active_transfers(&sftp_id) > 0 {
+        if let (Some(lease), true) = (
+            state.sftp_manager.lease(&sftp_id),
+            state.sftp_manager.claim_deferred_close(&sftp_id),
+        ) {
+            let manager = state.sftp_manager.clone();
+            let pool = state.ssh_session_pool.clone();
+            let target_id = sftp_id.clone();
+            tauri::async_runtime::spawn(async move {
+                // 最长等待 2 小时，避免异常情况下通道永远不释放
+                let deadline =
+                    tokio::time::Instant::now() + std::time::Duration::from_secs(2 * 60 * 60);
+                while manager.active_transfers(&target_id) > 0
+                    && tokio::time::Instant::now() < deadline
+                {
+                    tokio::time::sleep(std::time::Duration::from_millis(300)).await;
+                }
+                if let Some(handle) = manager.get(&target_id) {
+                    let _ = handle.close().await;
+                }
+                manager.remove(&target_id);
+                pool.release(&lease.0, &lease.1).await;
+            });
+        }
+        return Ok(());
+    }
     if let Some(handle) = state.sftp_manager.get(&sftp_id) {
         handle.close().await.map_err(|error| error.to_string())?;
     }

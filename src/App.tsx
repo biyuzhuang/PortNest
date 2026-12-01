@@ -19,6 +19,11 @@ import { FeedbackHost } from "./components/FeedbackHost";
 import { TextContextMenu } from "./components/TextContextMenu";
 import { AIAssistant, type AssistantMode } from "./components/AIAssistant";
 import { DatabaseWorkspace } from "./components/DatabaseWorkspace";
+import { ApiWorkspace } from "./components/api/ApiWorkspace";
+import { ApiNewRequestModal } from "./components/api/ApiNewRequestModal";
+import { ApiEmptyState } from "./components/api/ApiEmptyState";
+import { AssetContextMenu } from "./components/AssetContextMenu";
+import { apiStore } from "./stores/apiStore";
 import { ProtocolIcon } from "./components/ProtocolIcon";
 import { ColorIcon } from "./components/ColorIcon";
 import { Icon } from "./components/Icon";
@@ -32,6 +37,8 @@ import { uiStore } from "./stores/uiStore";
 import { aiContextStore } from "./stores/aiContextStore";
 import { feedback } from "./stores/feedbackStore";
 import { api, isDatabaseProtocol, parseLocalProfile, ProtocolInfo, SshApiError, type ConnectionRecord, type ConnectionConfig, type TunnelRuntimeInfo } from "./utils/api";
+import { sftpChannels } from "./utils/sftpChannels";
+import { positionMenuAtPointer } from "./utils/menuPlacement";
 import "./App.css";
 
 type ContextMenuState = {
@@ -66,6 +73,9 @@ const App: Component = () => {
   const [rightPanelWidth, setRightPanelWidth] = createSignal(Number(localStorage.getItem("portnest-right-panel-width")) || 352);
   const [sidebarWidth, setSidebarWidth] = createSignal(Number(localStorage.getItem("portnest-sidebar-width")) || 264);
   const [tabContextMenu, setTabContextMenu] = createSignal<ContextMenuState>(null);
+  // 接口标签的右键菜单：与 SSH 标签用同一套菜单组件与落点逻辑
+  const [apiTabMenu, setApiTabMenu] = createSignal<{ x: number; y: number; tabId: string } | null>(null);
+  let tabContextMenuRef: HTMLDivElement | undefined;
   const [showAppMenu, setShowAppMenu] = createSignal(false);
   let appMenuRef: HTMLDivElement | undefined;
   let quickSearchInput: HTMLInputElement | undefined;
@@ -252,6 +262,14 @@ const App: Component = () => {
 
   const activeSession = () => sessions().find(s => s.id === activeSessionId());
 
+  // 接口标签与 SSH / 数据库标签共用一条标签栏：只要有激活的接口标签，
+  // 主区就展示接口工作区，SSH 会话在后台继续存活（与文件传输切走的处理一致）。
+  const apiTabs = apiStore.tabs;
+  const activeApiTab = apiStore.activeTab;
+  const apiActive = () => Boolean(activeApiTab());
+  /** 侧栏停在「接口」但还没打开任何请求：主区显示接口空态，而不是上一次的 SSH 屏幕 */
+  const apiModuleIdle = () => uiStore.assetModule() === "api" && !apiActive();
+
   // Single source for the human status label used by the status bar.
   const sessionStatusLabel = (session: SessionTab) => {
     switch (session.status) {
@@ -291,6 +309,7 @@ const App: Component = () => {
   });
   const showRightPanel = () => {
     const session = activeSession();
+    if (apiActive() || apiModuleIdle()) return false;
     return !assetListActive() && session?.connection.protocol === "ssh";
   };
 
@@ -352,6 +371,15 @@ const App: Component = () => {
     sessionStore.persist();
   });
 
+  // SFTP 通道跟随 shell 生命周期：只有 shell 真正消失（会话关闭、断线、重连）时才回收，
+  // 切换标签不会关闭通道，从而保证后台文件传输不被打断。
+  createEffect(() => {
+    const aliveShellIds = sessions()
+      .map(session => session.shellId)
+      .filter((id): id is string => Boolean(id));
+    sftpChannels.prune(aliveShellIds);
+  });
+
   const handleGlobalKeyDown = (event: KeyboardEvent) => {
     const modifier = event.ctrlKey || event.metaKey;
     if (modifier && event.key.toLowerCase() === "k") {
@@ -363,8 +391,19 @@ const App: Component = () => {
     if (showQuickSwitcher() && event.key === "Escape") { event.preventDefault(); setShowQuickSwitcher(false); return; }
     const element = event.target as HTMLElement | null;
     if (element?.matches("input, textarea, select, [contenteditable=true]")) return;
+    if (modifier && event.key.toLowerCase() === "w" && activeApiTab()) {
+      event.preventDefault(); void closeApiTab(activeApiTab()!.id); return;
+    }
     if (modifier && event.key.toLowerCase() === "w" && activeSessionId()) {
       event.preventDefault(); void handleCloseSession(activeSessionId()!); return;
+    }
+    if (modifier && event.key.toLowerCase() === "s" && activeApiTab()) {
+      event.preventDefault();
+      void apiStore.saveTab(activeApiTab()!.id).then(
+        () => feedback.success("请求已保存"),
+        error => feedback.error("保存失败：" + String(error instanceof Error ? error.message : error)),
+      );
+      return;
     }
     if (modifier && event.shiftKey && event.key.toLowerCase() === "t") {
       event.preventDefault(); sessionStore.restoreClosed(); setAssetListActive(false); return;
@@ -386,6 +425,11 @@ const App: Component = () => {
     onCleanup(unregisterAgentLauncher);
   });
   onCleanup(() => window.removeEventListener("keydown", handleGlobalKeyDown));
+
+  // 接口集合在启动时就拉一次，环境名称与变量数在状态栏、侧栏都能直接显示
+  onMount(() => {
+    void apiStore.load().catch(() => undefined);
+  });
 
   onMount(() => {
     const onPointerDown = (event: PointerEvent) => {
@@ -660,10 +704,48 @@ const App: Component = () => {
     onCleanup(() => window.clearInterval(timer));
   });
 
+  // 关闭会话前的二次确认：终端、SSH 标签与数据库连接共用同一策略，
+  // 避免误触导致正在执行的命令、文件传输或未提交事务被中断。
+  // 已经断开/报错的会话只是移除标签，不再打扰用户。
+  const confirmClose = async (targets: SessionTab[]): Promise<boolean> => {
+    if (targets.length === 0) return true;
+    if (!getTerminalSettings().confirmBeforeClose) return true;
+    const live = targets.filter(item => item.status !== "disconnected" && item.status !== "error");
+    if (live.length === 0) return true;
+    const names = live.map(item => item.displayName || item.connection.name);
+    if (live.length === 1) {
+      const isDatabase = isDatabaseProtocol(live[0].connection.protocol);
+      const detail = isDatabase
+        ? "断开后将丢失未提交的修改与查询结果。"
+        : "正在执行的命令与文件传输将被中断。";
+      return await feedback.confirm(`确定要${isDatabase ? "断开" : "关闭"}“${names[0]}”吗？${detail}`, isDatabase ? "关闭数据库连接" : "关闭会话");
+    }
+    const preview = names.slice(0, 3).join("、") + (names.length > 3 ? " 等" : "");
+    return await feedback.confirm(`确定要关闭这 ${live.length} 个会话（${preview}）吗？正在执行的命令与文件传输将被中断。`, "关闭会话");
+  };
+
+  /**
+   * 关闭接口标签：草稿或有未保存修改时先确认，避免丢掉刚填的请求。
+   * 与 SSH / 数据库共用同一条「关闭前确认」偏好。
+   */
+  const closeApiTab = async (tabId: string) => {
+    const tab = apiTabs().find(item => item.id === tabId);
+    if (!tab) return;
+    if (getTerminalSettings().confirmBeforeClose && tab.dirty) {
+      const confirmed = await feedback.confirm(
+        `“${tab.name || "未命名请求"}”还有未保存的修改，确定关闭吗？`,
+        "关闭标签",
+      );
+      if (!confirmed) return;
+    }
+    apiStore.closeTab(tabId);
+  };
+
   const handleCloseSession = async (sessionId: string) => {
     console.log("[App] handleCloseSession:", sessionId);
     const currentSessions = sessions();
     const session = currentSessions.find(s => s.id === sessionId);
+    if (session && !(await confirmClose([session]))) return;
     const closingIndex = currentSessions.findIndex(s => s.id === sessionId);
     const closingActive = activeSessionId() === sessionId;
     const newSessions = currentSessions.filter(s => s.id !== sessionId);
@@ -696,6 +778,10 @@ const App: Component = () => {
   const closeSessions = async (idsToClose: string[]) => {
     if (idsToClose.length === 0) return;
     const current = sessions();
+    const targets = idsToClose
+      .map(id => current.find(item => item.id === id))
+      .filter((item): item is SessionTab => Boolean(item));
+    if (!(await confirmClose(targets))) return;
     const idSet = new Set(idsToClose);
     const remaining = current.filter(s => !idSet.has(s.id));
     for (const id of idsToClose) {
@@ -854,6 +940,9 @@ const App: Component = () => {
   const handleSwitchSession = (sessionId: string) => {
     setActiveSessionId(sessionId);
     setAssetListActive(false);
+    setApiTabMenu(null);
+    // 切回 SSH / 数据库标签时让出主区给会话工作区
+    apiStore.setActiveTabId(null);
   };
 
   const handleDuplicateSession = async (sessionId: string) => {
@@ -894,14 +983,23 @@ const App: Component = () => {
 
   const handleTabContextMenu = (e: MouseEvent, sessionId: string) => {
     e.preventDefault();
-    // P1-4: clamp menu origin to viewport so the menu never overflows the right
-    // or bottom edge. 200x280 are the expected menu footprint for the new items.
-    const menuW = 200;
-    const menuH = 280;
-    const x = Math.max(0, Math.min(e.clientX, window.innerWidth - menuW));
-    const y = Math.max(0, Math.min(e.clientY, window.innerHeight - menuH));
-    setTabContextMenu({ x, y, sessionId });
+    // 先按鼠标位置渲染，挂载后由 createEffect 依据真实尺寸做翻转 / 限高校正
+    setTabContextMenu({ x: e.clientX, y: e.clientY, sessionId });
   };
+
+  // 标签右键菜单落点校正：右侧放不下翻到左侧、下方放不下翻到上方，
+  // 整个视口都装不下时限制高度并出现滚动条。
+  createEffect(() => {
+    const menu = tabContextMenu();
+    if (!menu) return;
+    const place = () => {
+      const element = tabContextMenuRef;
+      if (!element) return false;
+      positionMenuAtPointer(element, menu.x, menu.y);
+      return true;
+    };
+    if (!place()) requestAnimationFrame(place);
+  });
 
   const handleBack = () => {
     const currentId = activeSessionId();
@@ -1190,9 +1288,9 @@ const App: Component = () => {
       />
       <div class="sidebar-splitter" hidden={!uiStore.assetTreeVisible()} onMouseDown={startSidebarResize} />
 
-      <Show when={sessions().length === 0}>
+      <Show when={sessions().length === 0 && apiTabs().length === 0}>
         <main class="main-content">
-          <AssetList
+          <Show when={uiStore.assetModule() === "api"} fallback={<AssetList
             onConnect={handleConnect}
             onEdit={handleEdit}
             onCopy={handleCopyConnection}
@@ -1201,19 +1299,24 @@ const App: Component = () => {
             onNewConnection={handleNewConnection}
             onNewFolder={() => handleNewFolder()}
             onOpenTransfer={() => setShowSessionTransfer(true)}
-          />
+          />}>
+            <ApiEmptyState />
+          </Show>
         </main>
       </Show>
 
-      <Show when={sessions().length > 0}>
+      <Show when={sessions().length > 0 || apiTabs().length > 0}>
         <main class="main-content with-tabs">
           <div class="session-header">
             <div class="session-tabs">
               <button
-                class={`session-list-tab ${assetListActive() ? "active" : ""}`}
+                class={`session-list-tab ${assetListActive() && !apiActive() ? "active" : ""}`}
                 title="资产列表"
                 aria-label="资产列表"
-                onClick={() => setAssetListActive(true)}
+                onClick={() => {
+                  setAssetListActive(true);
+                  apiStore.setActiveTabId(null);
+                }}
               >
                 <Icon name="list" size={15} />
               </button>
@@ -1253,8 +1356,48 @@ const App: Component = () => {
                   );
                 }}
               </For>
+              {/* 接口请求标签：与 SSH / 数据库标签同一条轨道、同一套关闭与右键语义 */}
+              <For each={apiTabs()}>
+                {(tab) => (
+                  <div
+                    class={`session-tab api-tab ${apiStore.activeTabId() === tab.id ? "active" : ""}`}
+                    title={`${tab.method} ${tab.url || "尚未填写地址"}`}
+                    onClick={() => {
+                      setAssetListActive(false);
+                      apiStore.setActiveTabId(tab.id);
+                    }}
+                    onContextMenu={event => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      setApiTabMenu({ x: event.clientX, y: event.clientY, tabId: tab.id });
+                    }}
+                  >
+                    <span class="session-tab-terminal-icon">
+                      <span class={`api-m ${tab.method.toLowerCase()}`} style={{ "min-width": "30px", "font-size": "9px" }}>
+                        {tab.method.slice(0, 4)}
+                      </span>
+                    </span>
+                    <span class="session-tab-status status-connected" />
+                    <span class="session-tab-name">
+                      {tab.name || "未命名请求"}
+                      <Show when={tab.dirty}><span class="api-tab-dirty" title="未保存"> •</span></Show>
+                    </span>
+                    <button
+                      class="session-tab-close"
+                      title={`关闭 ${tab.name || "未命名请求"}`}
+                      aria-label={`关闭 ${tab.name || "未命名请求"}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        void closeApiTab(tab.id);
+                      }}
+                    >
+                      <Icon name="close" size={12} />
+                    </button>
+                  </div>
+                )}
+              </For>
             </div>
-            <Show when={!assetListActive() && activeSession()}>{session => (
+            <Show when={!assetListActive() && !apiActive() ? activeSession() : undefined}>{session => (
               <div class="session-actions">
                 <Show when={!isDatabaseProtocol(session().connection.protocol)}>
                   <label class="session-encoding" title="终端编码">
@@ -1301,11 +1444,52 @@ const App: Component = () => {
                 </button>
               </div>
             )}</Show>
+            {/* 接口标签的动作区：保留与 SSH 一致的「右侧工具」位置，只是内容换成环境与保存 */}
+            <Show when={!assetListActive() && apiActive()}>
+              <div class="session-actions">
+                <button
+                  class="session-action-btn"
+                  title="新建请求"
+                  onClick={() => apiStore.openNewRequestDialog(null, "manual")}
+                >
+                  <Icon name="plus" size={13} />
+                  <span>新建请求</span>
+                </button>
+                <button
+                  class="session-action-btn"
+                  title={activeApiTab()!.requestId ? "保存到集合（Ctrl+S）" : "保存为新请求"}
+                  onClick={() => {
+                    const tab = activeApiTab();
+                    if (!tab) return;
+                    void apiStore.saveTab(tab.id).then(
+                      () => feedback.success("请求已保存"),
+                      error => feedback.error("保存失败：" + String(error instanceof Error ? error.message : error)),
+                    );
+                  }}
+                >
+                  <Icon name="save" size={13} />
+                  <span>保存</span>
+                </button>
+                <button
+                  class="session-action-btn"
+                  title="历史记录"
+                  onClick={() => {
+                    void apiStore.loadHistory().then(() => feedback.info("历史已刷新")).catch(
+                      error => feedback.error("读取历史失败：" + String(error)),
+                    );
+                  }}
+                >
+                  <Icon name="clock" size={13} />
+                  <span>历史</span>
+                </button>
+              </div>
+            </Show>
           </div>
 
           <Show when={tabContextMenu()}>
             <div
               class="tab-context-menu"
+              ref={element => (tabContextMenuRef = element)}
               style={{ left: tabContextMenu()!.x + "px", top: tabContextMenu()!.y + "px" }}
             >
               <Show when={["ssh", "local"].includes(tabContextMenuTarget()?.connection.protocol ?? "")}>
@@ -1369,18 +1553,18 @@ const App: Component = () => {
               position: "relative",
               flex: 1,
               overflow: "hidden",
-              display: assetListActive() ? "none" : "block",
+              display: assetListActive() && !apiActive() ? "none" : "block",
             }}
           >
             <For each={sessions()}>
               {(session) => {
                 const sessionActive = createMemo(() => activeSessionId() === session.id);
-                const sessionVisible = createMemo(() => sessionActive() && !assetListActive());
+                const sessionVisible = createMemo(() => sessionActive() && !assetListActive() && !apiActive() && !apiModuleIdle());
                 return (
                   <div
                     class="session-content-wrapper"
                     style={{
-                      display: sessionActive() ? "flex" : "none",
+                      display: sessionActive() && !apiActive() && !apiModuleIdle() ? "flex" : "none",
                       position: "absolute",
                       inset: 0,
                       width: "100%",
@@ -1423,6 +1607,25 @@ const App: Component = () => {
                 );
               }}
             </For>
+            <Show when={apiModuleIdle()}>
+              <div
+                class="session-content-wrapper"
+                style={{ display: "flex", position: "absolute", inset: 0, width: "100%", height: "100%" }}
+              >
+                <ApiEmptyState />
+              </div>
+            </Show>
+            {/* 接口工作区：与 SSH / 数据库会话共用同一块内容区，切换标签即切换内容 */}
+            <Show keyed when={apiActive() && !assetListActive() ? activeApiTab()!.id : null}>
+              {tabId => (
+                <div
+                  class="session-content-wrapper"
+                  style={{ display: "flex", position: "absolute", inset: 0, width: "100%", height: "100%" }}
+                >
+                  <ApiWorkspace tabId={tabId} />
+                </div>
+              )}
+            </Show>
           </div>
            <Show when={showCommandComposer() && !!activeSession() && !isDatabaseProtocol(activeSession()!.connection.protocol)}>
              <div class="command-composer-resizer" aria-hidden="true" onMouseDown={startComposerResize} />
@@ -1452,6 +1655,59 @@ const App: Component = () => {
         </Show>
       </Show>
 
+      <Show when={apiTabMenu()}>
+        <AssetContextMenu
+          x={apiTabMenu()!.x}
+          y={apiTabMenu()!.y}
+          title={apiTabs().find(tab => tab.id === apiTabMenu()!.tabId)?.name || "接口标签"}
+          items={[
+            {
+              label: "保存",
+              icon: "save",
+              shortcut: "Ctrl+S",
+              onSelect: () => {
+                const tabId = apiTabMenu()!.tabId;
+                setApiTabMenu(null);
+                void apiStore.saveTab(tabId).then(
+                  () => feedback.success("请求已保存"),
+                  error => feedback.error("保存失败：" + String(error instanceof Error ? error.message : error)),
+                );
+              },
+            },
+            {
+              label: "关闭标签页",
+              icon: "close",
+              shortcut: "Ctrl+W",
+              separatorBefore: true,
+              onSelect: () => {
+                const tabId = apiTabMenu()!.tabId;
+                setApiTabMenu(null);
+                void closeApiTab(tabId);
+              },
+            },
+            {
+              label: "关闭其他接口标签",
+              icon: "close",
+              onSelect: () => {
+                const tabId = apiTabMenu()!.tabId;
+                setApiTabMenu(null);
+                apiStore.closeTabs(apiTabs().filter(tab => tab.id !== tabId).map(tab => tab.id));
+              },
+            },
+            {
+              label: "关闭全部接口标签",
+              icon: "close",
+              danger: true,
+              onSelect: () => {
+                setApiTabMenu(null);
+                apiStore.closeTabs(apiTabs().map(tab => tab.id));
+              },
+            },
+          ]}
+          onClose={() => setApiTabMenu(null)}
+        />
+      </Show>
+
       <Show when={showForm()}>
         <ConnectionForm
           connection={editingConnection() || undefined}
@@ -1468,6 +1724,9 @@ const App: Component = () => {
       </Show>
       <Show when={showKeyManager()}>
         <SshKeyPicker onClose={() => setShowKeyManager(false)} onSelect={() => setShowKeyManager(false)} />
+      </Show>
+      <Show when={apiStore.newRequestDialog()}>
+        <ApiNewRequestModal />
       </Show>
 
       <Show when={showNewFolderDialog()}>
@@ -1631,6 +1890,29 @@ const App: Component = () => {
       </div>
 
       <footer class="app-statusbar">
+        {/* 接口标签：状态栏换成「方法 / 环境 / 上次结果」，与终端状态栏同一位置 */}
+        <Show when={apiActive() || apiModuleIdle()}>
+          <span class="app-statusbar-item">
+            <span class="status-dot online" />
+            {activeApiTab()?.sending ? "发送中" : "接口就绪"}
+            <b>{activeApiTab()?.name || (apiModuleIdle() ? "未打开请求" : "未命名请求")}</b>
+          </span>
+          <span class="app-statusbar-item mono">
+            {activeApiTab() ? `${activeApiTab()!.method} ${activeApiTab()!.url || "尚未填写地址"}` : "HTTPS / REST"}
+          </span>
+          <span class="app-statusbar-item">
+            环境 {apiStore.activeEnvironment()?.name ?? "未选择"} · {Object.keys(apiStore.environmentVariables()).length} 个变量
+          </span>
+          <Show when={activeApiTab()?.response}>
+            <span class="app-statusbar-item mono">
+              上次 {activeApiTab()!.response!.status ?? "ERR"} · {activeApiTab()!.response!.duration_ms}ms
+            </span>
+          </Show>
+          <span class="app-statusbar-spacer" />
+          <span class="app-statusbar-item">{apiTabs().length} 个接口标签</span>
+          <span class="app-statusbar-item mono">v{appVersion()}</span>
+        </Show>
+        <Show when={!apiActive() && !apiModuleIdle()}>
         <span class="app-statusbar-item">
           <span class={`status-dot ${activeSession() ? `status-${activeSession()!.status}` : "online"}`} />
           {activeSession() ? sessionStatusLabel(activeSession()!) : "就绪"}
@@ -1686,6 +1968,7 @@ const App: Component = () => {
         </Show>
         <span class="app-statusbar-item">{sessions().length} 个标签</span>
         <span class="app-statusbar-item mono">v{appVersion()}</span>
+        </Show>
       </footer>
     </div>
   );

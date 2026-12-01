@@ -10,6 +10,7 @@
   box-shadow: var(--shadow-menu);
   backdrop-filter: blur(18px);
   animation: text-menu-enter .12s cubic-bezier(.2, .8, .2, 1);
+  overscroll-behavior: contain;
 }
 @keyframes text-menu-enter {
   from { opacity: 0; transform: translateY(-3px) scale(.99); }

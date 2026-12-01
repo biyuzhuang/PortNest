@@ -32,6 +32,9 @@ import "./components/ConnectionForm.css";
 // Database workspace: its own denser control chrome (28px rows) must win over the
 // global form layer, so it is imported last — after forms.css and App.css.
 import "./styles/database/index.css";
+// API client workspace: shares tokens with the SSH/database chrome (28px rows,
+// 32px controls) but owns its own request/response geometry.
+import "./styles/api.css";
 
 const isSettingsWindow = new URLSearchParams(window.location.search).get("window") === "settings";
 document.addEventListener("contextmenu", event => event.preventDefault(), { capture: true });

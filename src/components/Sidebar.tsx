@@ -13,6 +13,7 @@ import { ColorIcon } from "./ColorIcon";
 import { Icon } from "./Icon";
 import { AssetContextMenu, type AssetMenuAction, type AssetMenuHeaderAction } from "./AssetContextMenu";
 import { api } from "../utils/api";
+import { ApiSidebar } from "./api/ApiSidebar";
 
 interface SidebarProps {
   width?: number;
@@ -576,12 +577,18 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       <nav class="module-rail" aria-label="功能导航">
         <div class="module-rail-primary">
           <button
-            class={`module-rail-btn ${!props.aiOpen && uiStore.assetTreeVisible() ? "active" : ""}`}
+            class={`module-rail-btn ${!props.aiOpen && uiStore.assetTreeVisible() && uiStore.assetModule() === "assets" ? "active" : ""}`}
             title={props.aiOpen || !uiStore.assetTreeVisible() ? "显示资产树" : "收起资产树"}
             aria-pressed={uiStore.assetTreeVisible()}
             onClick={() => {
               if (props.aiOpen) {
                 props.onCloseAI?.();
+                uiStore.setAssetTreeVisible(true);
+                uiStore.setAssetModule("assets");
+                return;
+              }
+              if (uiStore.assetModule() !== "assets") {
+                uiStore.setAssetModule("assets");
                 uiStore.setAssetTreeVisible(true);
                 return;
               }
@@ -595,28 +602,36 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
           <div class="module-rail-filters" role="group" aria-label="资产筛选">
             <button
-              class={`module-rail-btn ${uiStore.assetFilter() === "all" ? "active" : ""}`}
+              class={`module-rail-btn ${uiStore.assetModule() === "assets" && uiStore.assetFilter() === "all" ? "active" : ""}`}
               title="显示全部资产"
-              aria-pressed={uiStore.assetFilter() === "all"}
-              onClick={() => { props.onCloseAI?.(); selectAssetFilter("all"); }}
+              aria-pressed={uiStore.assetModule() === "assets" && uiStore.assetFilter() === "all"}
+              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("assets"); selectAssetFilter("all"); }}
             >
               <span><ColorIcon name="list" /></span><small>全部</small>
             </button>
             <button
-              class={`module-rail-btn ${uiStore.assetFilter() === "terminal" ? "active" : ""}`}
+              class={`module-rail-btn ${uiStore.assetModule() === "assets" && uiStore.assetFilter() === "terminal" ? "active" : ""}`}
               title="只看终端资产"
-              aria-pressed={uiStore.assetFilter() === "terminal"}
-              onClick={() => { props.onCloseAI?.(); selectAssetFilter("terminal"); }}
+              aria-pressed={uiStore.assetModule() === "assets" && uiStore.assetFilter() === "terminal"}
+              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("assets"); selectAssetFilter("terminal"); }}
             >
               <span><ColorIcon name="terminal" /></span><small>终端</small>
             </button>
             <button
-              class={`module-rail-btn ${uiStore.assetFilter() === "database" ? "active" : ""}`}
+              class={`module-rail-btn ${uiStore.assetModule() === "assets" && uiStore.assetFilter() === "database" ? "active" : ""}`}
               title="只看数据库资产"
-              aria-pressed={uiStore.assetFilter() === "database"}
-              onClick={() => { props.onCloseAI?.(); selectAssetFilter("database"); }}
+              aria-pressed={uiStore.assetModule() === "assets" && uiStore.assetFilter() === "database"}
+              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("assets"); selectAssetFilter("database"); }}
             >
               <span><ColorIcon name="database" /></span><small>数据库</small>
+            </button>
+            <button
+              class={`module-rail-btn ${uiStore.assetModule() === "api" ? "active" : ""}`}
+              title="接口调用（HTTP 请求集合）"
+              aria-pressed={uiStore.assetModule() === "api"}
+              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("api"); }}
+            >
+              <span><ColorIcon name="api" /></span><small>接口</small>
             </button>
           </div>
         </div>
@@ -630,7 +645,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         </div>
       </nav>
 
-      <div class="asset-sidebar">
+      <div class="asset-sidebar" style={{ display: uiStore.assetModule() === "api" ? "none" : undefined }}>
       <div class="sidebar-header">
         <strong>资产列表</strong>
         <div class="sidebar-header-actions">
@@ -780,6 +795,11 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       </Show>
 
       </div>
+
+      {/* 接口模块：与资产树共用同一个侧栏槽位（rail 不变，只换右侧内容） */}
+      <Show when={uiStore.assetModule() === "api"}>
+        <ApiSidebar />
+      </Show>
     </div>
   );
 };

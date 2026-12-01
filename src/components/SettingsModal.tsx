@@ -28,13 +28,14 @@ import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { api, type AIProviderConfig, type AIProviderModel } from "../utils/api";
 import packageInfo from "../../package.json";
 import { templateStore } from "../stores/templateStore";
+import { ApiSettingsPage } from "./api/ApiSettingsPage";
 import { feedback } from "../stores/feedbackStore";
 import "./SettingsModal.css";
 
 interface SettingsModalProps { onClose: () => void; standalone?: boolean; }
-type Page = "appearance" | "terminal" | "general" | "ssh" | "database" | "cli" | "aiModels" | "aiMcp" | "aiSearch" | "account" | "shortcutsBasic" | "shortcutsEditor" | "shortcutsSsh" | "shortcutsDatabase" | "shortcutsDocker" | "storage" | "templates" | "version";
+type Page = "appearance" | "terminal" | "general" | "ssh" | "api" | "database" | "cli" | "aiModels" | "aiMcp" | "aiSearch" | "account" | "shortcutsBasic" | "shortcutsEditor" | "shortcutsSsh" | "shortcutsDatabase" | "shortcutsDocker" | "storage" | "templates" | "version";
 
-const SETTINGS_PAGES: Page[] = ["appearance", "terminal", "general", "ssh", "database", "cli", "aiModels", "aiMcp", "aiSearch", "account", "shortcutsBasic", "shortcutsEditor", "shortcutsSsh", "shortcutsDatabase", "shortcutsDocker", "storage", "templates", "version"];
+const SETTINGS_PAGES: Page[] = ["appearance", "terminal", "general", "ssh", "api", "database", "cli", "aiModels", "aiMcp", "aiSearch", "account", "shortcutsBasic", "shortcutsEditor", "shortcutsSsh", "shortcutsDatabase", "shortcutsDocker", "storage", "templates", "version"];
 const isSettingsPage = (value: string | null): value is Page => Boolean(value && SETTINGS_PAGES.includes(value as Page));
 const requestedSettingsPage = (): Page => {
   const query = new URLSearchParams(window.location.search).get("page");
@@ -630,6 +631,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
       reconnectOnDisconnect: false,
       terminalBell: false,
       openFileManagerOnConnect: true,
+      confirmBeforeClose: true,
     };
     setSettings(defaults);
     setTerminalSettings(defaults);
@@ -769,6 +771,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
           <h4>通用</h4>
           {navItem("general", "基础")}
           {navItem("ssh", "SSH / 终端")}
+          {navItem("api", "接口调用")}
           {navItem("database", "数据库")}
           {navItem("cli", "CLI")}
           <h4>AI</h4>
@@ -842,6 +845,10 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                 }</For>
               </div>
             </div>
+          </Show>
+
+          <Show when={page() === "api"}>
+            <ApiSettingsPage />
           </Show>
 
           <Show when={page() === "terminal"}>
@@ -1470,6 +1477,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                 <div class="settings-card">
                   <div class="settings-card-title"><strong>SSH 会话</strong><span>连接异常中断后的处理方式</span></div>
                   <label><span><b>断开后自动重连</b><small>网络恢复后自动尝试重新建立会话</small></span><Toggle checked={terminalSettings().reconnectOnDisconnect} onChange={value => updateSetting("reconnectOnDisconnect", value)} /></label>
+                  <label><span><b>关闭会话前二次确认</b><small>关闭终端、会话标签或数据库连接时弹出确认提示，避免误触中断正在进行的操作</small></span><Toggle checked={terminalSettings().confirmBeforeClose} onChange={value => updateSetting("confirmBeforeClose", value)} /></label>
                 </div>
                 <div class="settings-card">
                   <div class="settings-card-title"><strong>SFTP 文件管理</strong><span>设置文件工作区的默认行为</span></div>

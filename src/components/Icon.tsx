@@ -1,6 +1,6 @@
 import type { Component, JSX } from "solid-js";
 
-export type IconName = "assets" | "list" | "objectList" | "objectTable" | "grid" | "terminal" | "database" | "table" | "view" | "query" | "play" | "activity" | "import" | "export" | "trash" | "copy" | "edit" | "chevronRight" | "chevronDown" | "chevronUp" | "sort" | "arrowLeft" | "arrowRight" | "arrowUp" | "arrowDown" | "check" | "eye" | "eyeOff" | "home" | "file" | "sparkles" | "scissors" | "copyPlus" | "link" | "docker" | "settings" | "search" | "plus" | "folder" | "folderOpen" | "refresh" | "more" | "close" | "minimize" | "maximize" | "restore" | "pin" | "key" | "info" | "transfer" | "back" | "lock" | "shield" | "image" | "mic" | "alert" | "power" | "stop";
+export type IconName = "assets" | "list" | "objectList" | "objectTable" | "grid" | "terminal" | "database" | "table" | "view" | "query" | "play" | "activity" | "import" | "export" | "trash" | "copy" | "edit" | "chevronRight" | "chevronDown" | "chevronUp" | "sort" | "arrowLeft" | "arrowRight" | "arrowUp" | "arrowDown" | "check" | "eye" | "eyeOff" | "home" | "file" | "sparkles" | "scissors" | "copyPlus" | "link" | "docker" | "settings" | "search" | "plus" | "folder" | "folderOpen" | "refresh" | "more" | "close" | "minimize" | "maximize" | "restore" | "pin" | "key" | "info" | "transfer" | "back" | "lock" | "shield" | "image" | "mic" | "alert" | "power" | "stop" | "send" | "clock" | "globe" | "code" | "save";
 
 export const Icon: Component<{ name: IconName; class?: string; size?: number }> = (props) => {
   const paths: Record<IconName, JSX.Element> = {
@@ -56,6 +56,11 @@ export const Icon: Component<{ name: IconName; class?: string; size?: number }> 
     shield: <><path d="M12 3 20 6v5c0 5-3.5 8.5-8 10-4.5-1.5-8-5-8-10V6Z"/><path d="m9 12 2 2 4-4"/></>,
     image: <><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m21 15-5-5L5 20"/></>,
     mic: <><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></>,
+    send: <><path d="M4.5 11.6 20 4l-6.4 15.5-2.3-6.2Z"/><path d="m11.3 13.3 4.2-4.2"/></>,
+    clock: <><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></>,
+    globe: <><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.4 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.1 8.4 12S9.6 5.9 12 3.5z"/></>,
+    code: <><path d="M8.5 8 5 12l3.5 4M15.5 8 19 12l-3.5 4"/></>,
+    save: <><path d="M5 4.5h11L19.5 8v11.5H5Z"/><path d="M8.5 4.5v5h6v-5M8.5 19.5v-5h7v5"/></>,
   };
   return <svg class={props.class} width={props.size || 18} height={props.size || 18} viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths[props.name]}</svg>;
 };

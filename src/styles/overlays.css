@@ -581,6 +581,8 @@
   position: fixed;
   z-index: var(--z-dropdown);
   min-width: 160px;
+  /* 菜单比视口高时由 JS 设置 max-height，这里只保证滚动行为不串到页面 */
+  overscroll-behavior: contain;
 }
 .tab-context-menu { min-width: 140px; }
 .tab-context-menu-overlay {

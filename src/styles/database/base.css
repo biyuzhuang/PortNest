@@ -676,6 +676,8 @@
   box-shadow: 0 12px 32px color-mix(in srgb, #000 22%, transparent);
 }
 .db-context.is-flip-submenu .db-submenu { left: auto; right: calc(100% + var(--space-2)); }
+/* 父项靠近窗口底部时向上展开，避免二级菜单被裁掉 */
+.db-context .db-submenu.is-up { top: auto; bottom: calc(-1 * var(--space-2) - 1px); }
 .db-context-sub:hover > .db-submenu,
 .db-context-sub:focus-within > .db-submenu { display: flex; }
 .db-submenu button { width: 100%; }

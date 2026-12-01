@@ -26,6 +26,7 @@ export type ColorIconName =
   | "er"
   | "fx"
   | "assets"
+  | "api"
   | "list"
   | "terminal"
   | "ai"
@@ -218,6 +219,15 @@ const shapes: Record<ColorIconName, () => JSX.Element> = {
       >
         fx
       </text>
+    </>
+  ),
+  api: () => (
+    <>
+      <rect width="24" height="24" rx="5.6" fill="#5B5BD6" />
+      <g stroke="#fff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" fill="none">
+        <path d="M9.4 8.6 6.2 12l3.2 3.4M14.6 8.6 17.8 12l-3.2 3.4" />
+        <path d="M12.9 6.8 11.1 17.2" />
+      </g>
     </>
   ),
   assets: () => (

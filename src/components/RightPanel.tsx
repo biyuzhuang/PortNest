@@ -1,6 +1,7 @@
-import { Component, Show, createSignal, onCleanup, createEffect, on } from "solid-js";
+import { Component, Show, createSignal, createEffect, on } from "solid-js";
 import { FileManager } from "./FileManager";
-import { api, ConnectionRecord } from "../utils/api";
+import { ConnectionRecord } from "../utils/api";
+import { sftpChannels } from "../utils/sftpChannels";
 import { uiStore } from "../stores/uiStore";
 import "./RightPanel.css";
 import { Icon } from "./Icon";
@@ -15,74 +16,39 @@ interface RightPanelProps {
 export const RightPanel: Component<RightPanelProps> = (props) => {
   const [sftpId, setSftpId] = createSignal<string | null>(null);
 
-  let currentShellId: string | null = null;
-  let currentSftpId: string | null = null;
-  let disposed = false;
-  let opening = false;
-
-  // SFTP 使用当前 Shell 的 SSH transport，在独立 Channel 上运行。
-  const openSftpForShell = async () => {
+  // SFTP 通道按 shellId 缓存（见 utils/sftpChannels）：切换标签时只切换展示的通道，
+  // 不会关闭原通道，因此后台正在进行的文件传输可以继续。通道的回收统一由
+  // App 中的 prune 依据仍存活的 shell 列表处理。
+  const openSftpForShell = async (shellId: string) => {
     const conn = props.connection;
-    const shellId = props.shellId;
-    if (!conn || conn.protocol !== "ssh" || !shellId) return;
-
-    if (currentSftpId && currentShellId === shellId) {
-      setSftpId(currentSftpId);
-      return;
-    }
-    if (opening) return;
-
-    if (currentSftpId) {
-      try {
-        await api.closeSftp(currentSftpId);
-      } catch (_) {}
-      currentSftpId = null;
-      setSftpId(null);
-    }
-
-    opening = true;
+    if (!conn || conn.protocol !== "ssh") return;
     try {
-      const response = await api.openSftpForShell(shellId);
-      // 等待期间面板可能已卸载/折叠，需要立即回收刚打开的通道
-      if (disposed || uiStore.filesCollapsed()) {
-        try { await api.closeSftp(response.sftp_id); } catch (_) {}
-        return;
-      }
-      currentSftpId = response.sftp_id;
-      currentShellId = shellId;
-      setSftpId(response.sftp_id);
+      const id = await sftpChannels.acquire(shellId);
+      // 等待期间可能已切到别的会话，此时只缓存不展示
+      if (props.shellId === shellId && !uiStore.filesCollapsed()) setSftpId(id);
     } catch (e) {
       console.error("SFTP open error:", e);
-    } finally {
-      opening = false;
     }
   };
 
-  // SFTP：面板展开且活动会话是 SSH 时按需打开；折叠时关闭通道；
-  // 切换连接/标签时复用或重开
-  createEffect(on(() => [props.shellId, uiStore.filesCollapsed()] as const, () => {
-    if (uiStore.filesCollapsed() || !props.shellId) {
-      if (currentSftpId) {
-        void api.closeSftp(currentSftpId).catch(() => {});
-        currentSftpId = null;
-        currentShellId = null;
-        setSftpId(null);
-      }
+  // 面板展开且活动会话是 SSH 时切换到该会话的 SFTP 通道；折叠时仅隐藏不关闭，
+  // 避免打断正在进行的传输。
+  createEffect(on(() => [props.shellId, props.connection?.protocol, uiStore.filesCollapsed()] as const, () => {
+    const shellId = props.shellId;
+    if (!shellId || props.connection?.protocol !== "ssh") {
+      setSftpId(null);
       return;
     }
-    void openSftpForShell();
-  }));
-
-  onCleanup(async () => {
-    disposed = true;
-    if (currentSftpId) {
-      try {
-        await api.closeSftp(currentSftpId);
-      } catch (e) {
-        console.error("Close SFTP error:", e);
-      }
+    const cached = sftpChannels.get(shellId);
+    if (cached) {
+      setSftpId(cached);
+      return;
     }
-  });
+    setSftpId(null);
+    // 面板收起时不新建通道，展开时本效果会因 filesCollapsed 变化重新执行
+    if (uiStore.filesCollapsed()) return;
+    void openSftpForShell(shellId);
+  }));
 
   return (
     <div class="right-panel" style={props.style} hidden={uiStore.filesCollapsed()}>

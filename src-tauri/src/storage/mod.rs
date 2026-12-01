@@ -310,6 +310,89 @@ impl Database {
         conn.execute("CREATE INDEX IF NOT EXISTS idx_command_snippets_kind ON command_snippets(kind, updated_at DESC)", [])
             .map_err(|e| Error::StorageError(format!("创建命令片段索引失败: {}", e)))?;
 
+        // 接口调用：集合树 / 请求 / 环境 / 历史。
+        // 请求的 collection_id 为 NULL 表示「未分类」（对应侧栏的临时分组）。
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS api_collections (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                parent_id TEXT,
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口集合表失败: {}", e)))?;
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_api_collections_parent ON api_collections(parent_id)",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口集合索引失败: {}", e)))?;
+
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS api_requests (
+                id TEXT PRIMARY KEY,
+                collection_id TEXT,
+                name TEXT NOT NULL,
+                method TEXT NOT NULL,
+                url TEXT NOT NULL,
+                params TEXT NOT NULL DEFAULT '[]',
+                headers TEXT NOT NULL DEFAULT '[]',
+                body_type TEXT NOT NULL DEFAULT 'none',
+                body TEXT NOT NULL DEFAULT '',
+                auth TEXT NOT NULL DEFAULT '{}',
+                assertions TEXT NOT NULL DEFAULT '[]',
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口请求表失败: {}", e)))?;
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_api_requests_collection ON api_requests(collection_id, sort_order)",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口请求索引失败: {}", e)))?;
+
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS api_environments (
+                id TEXT PRIMARY KEY,
+                name TEXT NOT NULL,
+                variables TEXT NOT NULL DEFAULT '[]',
+                active INTEGER NOT NULL DEFAULT 0,
+                created_at INTEGER NOT NULL,
+                updated_at INTEGER NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口环境表失败: {}", e)))?;
+
+        conn.execute(
+            "CREATE TABLE IF NOT EXISTS api_history (
+                id TEXT PRIMARY KEY,
+                request_id TEXT,
+                name TEXT NOT NULL DEFAULT '',
+                method TEXT NOT NULL,
+                url TEXT NOT NULL,
+                status INTEGER,
+                duration_ms INTEGER NOT NULL DEFAULT 0,
+                size INTEGER NOT NULL DEFAULT 0,
+                response_headers TEXT NOT NULL DEFAULT '[]',
+                response_body TEXT NOT NULL DEFAULT '',
+                error TEXT,
+                created_at INTEGER NOT NULL
+            )",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口历史表失败: {}", e)))?;
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_api_history_created ON api_history(created_at DESC)",
+            [],
+        )
+        .map_err(|e| Error::StorageError(format!("创建接口历史索引失败: {}", e)))?;
+
         conn.execute(
             "CREATE TABLE IF NOT EXISTS app_secrets (
                 id TEXT PRIMARY KEY,
@@ -549,6 +632,278 @@ impl Database {
             .lock()
             .execute("DELETE FROM command_snippets WHERE id = ?1", params![id])
             .map_err(|e| Error::StorageError(format!("删除命令片段失败: {}", e)))?;
+        Ok(())
+    }
+
+    // ---------- 接口调用：集合 / 请求 / 环境 / 历史 ----------
+
+    pub fn list_api_collections(&self) -> Result<Vec<ApiCollectionRecord>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, name, parent_id, sort_order, created_at, updated_at
+                 FROM api_collections ORDER BY sort_order ASC, name ASC",
+            )
+            .map_err(|e| Error::StorageError(format!("读取接口集合失败: {}", e)))?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ApiCollectionRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    parent_id: row.get(2)?,
+                    sort_order: row.get(3)?,
+                    created_at: row.get(4)?,
+                    updated_at: row.get(5)?,
+                })
+            })
+            .map_err(|e| Error::StorageError(format!("读取接口集合失败: {}", e)))?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|e| Error::StorageError(format!("读取接口集合失败: {}", e)))
+    }
+
+    pub fn save_api_collection(&self, item: &ApiCollectionRecord) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO api_collections (id, name, parent_id, sort_order, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, parent_id = excluded.parent_id,
+                sort_order = excluded.sort_order, updated_at = excluded.updated_at",
+            params![
+                item.id,
+                item.name,
+                item.parent_id,
+                item.sort_order,
+                item.created_at,
+                item.updated_at
+            ],
+        )
+        .map_err(|e| Error::StorageError(format!("保存接口集合失败: {}", e)))?;
+        Ok(())
+    }
+
+    /// 删除集合：子集合上移一层，集合内的请求移到「未分类」，避免连带丢数据。
+    pub fn delete_api_collection(&self, id: &str) -> Result<()> {
+        let conn = self.conn.lock();
+        let parent: Option<String> = conn
+            .query_row(
+                "SELECT parent_id FROM api_collections WHERE id = ?1",
+                params![id],
+                |row| row.get(0),
+            )
+            .optional()
+            .map_err(|e| Error::StorageError(format!("删除接口集合失败: {}", e)))?;
+        conn.execute(
+            "UPDATE api_collections SET parent_id = ?1 WHERE parent_id = ?2",
+            params![parent, id],
+        )
+        .map_err(|e| Error::StorageError(format!("移动子集合失败: {}", e)))?;
+        conn.execute(
+            "UPDATE api_requests SET collection_id = NULL WHERE collection_id = ?1",
+            params![id],
+        )
+        .map_err(|e| Error::StorageError(format!("移动集合内请求失败: {}", e)))?;
+        conn.execute("DELETE FROM api_collections WHERE id = ?1", params![id])
+            .map_err(|e| Error::StorageError(format!("删除接口集合失败: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn list_api_requests(&self) -> Result<Vec<ApiRequestRecord>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, collection_id, name, method, url, params, headers, body_type, body,
+                        auth, assertions, sort_order, created_at, updated_at
+                 FROM api_requests ORDER BY sort_order ASC, name ASC",
+            )
+            .map_err(|e| Error::StorageError(format!("读取接口请求失败: {}", e)))?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ApiRequestRecord {
+                    id: row.get(0)?,
+                    collection_id: row.get(1)?,
+                    name: row.get(2)?,
+                    method: row.get(3)?,
+                    url: row.get(4)?,
+                    params: row.get(5)?,
+                    headers: row.get(6)?,
+                    body_type: row.get(7)?,
+                    body: row.get(8)?,
+                    auth: row.get(9)?,
+                    assertions: row.get(10)?,
+                    sort_order: row.get(11)?,
+                    created_at: row.get(12)?,
+                    updated_at: row.get(13)?,
+                })
+            })
+            .map_err(|e| Error::StorageError(format!("读取接口请求失败: {}", e)))?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|e| Error::StorageError(format!("读取接口请求失败: {}", e)))
+    }
+
+    pub fn save_api_request(&self, item: &ApiRequestRecord) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO api_requests
+                (id, collection_id, name, method, url, params, headers, body_type, body,
+                 auth, assertions, sort_order, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)
+             ON CONFLICT(id) DO UPDATE SET
+                collection_id = excluded.collection_id, name = excluded.name,
+                method = excluded.method, url = excluded.url, params = excluded.params,
+                headers = excluded.headers, body_type = excluded.body_type, body = excluded.body,
+                auth = excluded.auth, assertions = excluded.assertions,
+                sort_order = excluded.sort_order, updated_at = excluded.updated_at",
+            params![
+                item.id,
+                item.collection_id,
+                item.name,
+                item.method,
+                item.url,
+                item.params,
+                item.headers,
+                item.body_type,
+                item.body,
+                item.auth,
+                item.assertions,
+                item.sort_order,
+                item.created_at,
+                item.updated_at
+            ],
+        )
+        .map_err(|e| Error::StorageError(format!("保存接口请求失败: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn delete_api_request(&self, id: &str) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute("DELETE FROM api_requests WHERE id = ?1", params![id])
+            .map_err(|e| Error::StorageError(format!("删除接口请求失败: {}", e)))?;
+        conn.execute(
+            "UPDATE api_history SET request_id = NULL WHERE request_id = ?1",
+            params![id],
+        )
+        .map_err(|e| Error::StorageError(format!("清理接口历史关联失败: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn list_api_environments(&self) -> Result<Vec<ApiEnvironmentRecord>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, name, variables, active, created_at, updated_at
+                 FROM api_environments ORDER BY active DESC, name ASC",
+            )
+            .map_err(|e| Error::StorageError(format!("读取接口环境失败: {}", e)))?;
+        let rows = stmt
+            .query_map([], |row| {
+                Ok(ApiEnvironmentRecord {
+                    id: row.get(0)?,
+                    name: row.get(1)?,
+                    variables: row.get(2)?,
+                    active: row.get::<_, i32>(3)? != 0,
+                    created_at: row.get(4)?,
+                    updated_at: row.get(5)?,
+                })
+            })
+            .map_err(|e| Error::StorageError(format!("读取接口环境失败: {}", e)))?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|e| Error::StorageError(format!("读取接口环境失败: {}", e)))
+    }
+
+    pub fn save_api_environment(&self, item: &ApiEnvironmentRecord) -> Result<()> {
+        let conn = self.conn.lock();
+        if item.active {
+            conn.execute("UPDATE api_environments SET active = 0", [])
+                .map_err(|e| Error::StorageError(format!("切换接口环境失败: {}", e)))?;
+        }
+        conn.execute(
+            "INSERT INTO api_environments (id, name, variables, active, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+             ON CONFLICT(id) DO UPDATE SET name = excluded.name, variables = excluded.variables,
+                active = excluded.active, updated_at = excluded.updated_at",
+            params![
+                item.id,
+                item.name,
+                item.variables,
+                item.active as i32,
+                item.created_at,
+                item.updated_at
+            ],
+        )
+        .map_err(|e| Error::StorageError(format!("保存接口环境失败: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn delete_api_environment(&self, id: &str) -> Result<()> {
+        self.conn
+            .lock()
+            .execute("DELETE FROM api_environments WHERE id = ?1", params![id])
+            .map_err(|e| Error::StorageError(format!("删除接口环境失败: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn add_api_history(&self, item: &ApiHistoryRecord) -> Result<()> {
+        let conn = self.conn.lock();
+        conn.execute(
+            "INSERT INTO api_history
+                (id, request_id, name, method, url, status, duration_ms, size,
+                 response_headers, response_body, error, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+            params![
+                item.id,
+                item.request_id,
+                item.name,
+                item.method,
+                item.url,
+                item.status,
+                item.duration_ms,
+                item.size,
+                item.response_headers,
+                item.response_body,
+                item.error,
+                item.created_at
+            ],
+        )
+        .map_err(|e| Error::StorageError(format!("写入接口历史失败: {}", e)))?;
+        Ok(())
+    }
+
+    pub fn list_api_history(&self, limit: i64) -> Result<Vec<ApiHistoryRecord>> {
+        let conn = self.conn.lock();
+        let mut stmt = conn
+            .prepare(
+                "SELECT id, request_id, name, method, url, status, duration_ms, size,
+                        response_headers, response_body, error, created_at
+                 FROM api_history ORDER BY created_at DESC LIMIT ?1",
+            )
+            .map_err(|e| Error::StorageError(format!("读取接口历史失败: {}", e)))?;
+        let rows = stmt
+            .query_map(params![limit], |row| {
+                Ok(ApiHistoryRecord {
+                    id: row.get(0)?,
+                    request_id: row.get(1)?,
+                    name: row.get(2)?,
+                    method: row.get(3)?,
+                    url: row.get(4)?,
+                    status: row.get(5)?,
+                    duration_ms: row.get(6)?,
+                    size: row.get(7)?,
+                    response_headers: row.get(8)?,
+                    response_body: row.get(9)?,
+                    error: row.get(10)?,
+                    created_at: row.get(11)?,
+                })
+            })
+            .map_err(|e| Error::StorageError(format!("读取接口历史失败: {}", e)))?;
+        rows.collect::<std::result::Result<Vec<_>, _>>()
+            .map_err(|e| Error::StorageError(format!("读取接口历史失败: {}", e)))
+    }
+
+    pub fn clear_api_history(&self) -> Result<()> {
+        self.conn
+            .lock()
+            .execute("DELETE FROM api_history", [])
+            .map_err(|e| Error::StorageError(format!("清空接口历史失败: {}", e)))?;
         Ok(())
     }
 
@@ -1160,6 +1515,96 @@ fn map_sftp_transfer(row: &rusqlite::Row<'_>) -> rusqlite::Result<SftpTransferRe
         updated_at: row.get(15)?,
         completed_at: row.get(16)?,
     })
+}
+
+/// 接口调用：集合（可嵌套，parent_id 为空即顶层）
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ApiCollectionRecord {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub parent_id: Option<String>,
+    #[serde(default)]
+    pub sort_order: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// 接口调用：单个请求。params/headers/assertions 为 JSON 数组，auth 为 JSON 对象。
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ApiRequestRecord {
+    pub id: String,
+    #[serde(default)]
+    pub collection_id: Option<String>,
+    pub name: String,
+    pub method: String,
+    pub url: String,
+    #[serde(default = "empty_array")]
+    pub params: String,
+    #[serde(default = "empty_array")]
+    pub headers: String,
+    #[serde(default = "none_body")]
+    pub body_type: String,
+    #[serde(default)]
+    pub body: String,
+    #[serde(default = "empty_object")]
+    pub auth: String,
+    #[serde(default = "empty_array")]
+    pub assertions: String,
+    #[serde(default)]
+    pub sort_order: i64,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+fn empty_array() -> String {
+    "[]".to_string()
+}
+
+fn empty_object() -> String {
+    "{}".to_string()
+}
+
+fn none_body() -> String {
+    "none".to_string()
+}
+
+/// 接口调用：环境变量组
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ApiEnvironmentRecord {
+    pub id: String,
+    pub name: String,
+    #[serde(default = "empty_array")]
+    pub variables: String,
+    #[serde(default)]
+    pub active: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+/// 接口调用：历史记录（含响应快照）
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct ApiHistoryRecord {
+    pub id: String,
+    #[serde(default)]
+    pub request_id: Option<String>,
+    #[serde(default)]
+    pub name: String,
+    pub method: String,
+    pub url: String,
+    #[serde(default)]
+    pub status: Option<i64>,
+    #[serde(default)]
+    pub duration_ms: i64,
+    #[serde(default)]
+    pub size: i64,
+    #[serde(default = "empty_array")]
+    pub response_headers: String,
+    #[serde(default)]
+    pub response_body: String,
+    #[serde(default)]
+    pub error: Option<String>,
+    pub created_at: i64,
 }
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

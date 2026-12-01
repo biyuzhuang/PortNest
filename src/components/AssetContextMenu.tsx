@@ -1,6 +1,7 @@
-import { Component, For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { Component, For, Show, createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { Icon, type IconName } from "./Icon";
+import { applyMenuPlacement, placeMenuAtPointer } from "../utils/menuPlacement";
 import "./AssetContextMenu.css";
 
 export interface AssetMenuAction {
@@ -35,22 +36,33 @@ export const AssetContextMenu: Component<AssetContextMenuProps> = (props) => {
   const [position, setPosition] = createSignal({ x: props.x, y: props.y });
   const [openSubmenu, setOpenSubmenu] = createSignal<AssetMenuAction | null>(null);
   let menuRef: HTMLDivElement | undefined;
+  let itemsRef: HTMLDivElement | undefined;
+
+  // 按菜单真实尺寸校正落点：右/下边缘不够就翻转到鼠标另一侧；
+  // 比视口还高时锁死高度，只让条目区滚动（标题栏保持可见）。
+  const place = () => {
+    if (!menuRef) return;
+    const placement = placeMenuAtPointer(menuRef, props.x, props.y);
+    applyMenuPlacement(menuRef, placement, itemsRef ?? null);
+    setPosition({ x: placement.left, y: placement.top });
+  };
 
   onMount(() => {
-    requestAnimationFrame(() => {
-      if (!menuRef) return;
-      const rect = menuRef.getBoundingClientRect();
-      setPosition({
-        x: Math.max(8, Math.min(props.x, window.innerWidth - rect.width - 8)),
-        y: Math.max(8, Math.min(props.y, window.innerHeight - rect.height - 8)),
-      });
-    });
+    place();
+    // 字体/图标加载完成后尺寸可能变化，再校正一次
+    requestAnimationFrame(place);
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") props.onClose();
     };
     document.addEventListener("keydown", onKeyDown);
     onCleanup(() => document.removeEventListener("keydown", onKeyDown));
   });
+
+  // 菜单已打开时在另一处再次右键：坐标变了要重新落点
+  createEffect(on(() => [props.x, props.y] as const, () => {
+    place();
+    requestAnimationFrame(place);
+  }, { defer: true }));
 
   const runAction = (item: AssetMenuAction) => {
     if (item.disabled || item.children?.length) return;
@@ -124,7 +136,7 @@ export const AssetContextMenu: Component<AssetContextMenuProps> = (props) => {
             </div>
           </Show>
         </div>
-        <div class="hexhub-context-items">
+        <div class="hexhub-context-items" ref={element => (itemsRef = element)}>
           {renderItems(props.items)}
         </div>
       </div>

@@ -1,6 +1,7 @@
-import { Component, For, Show, createSignal, onCleanup, onMount } from "solid-js";
+import { Component, For, Show, createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { Portal } from "solid-js/web";
 import { api } from "../utils/api";
+import { positionMenuAtPointer } from "../utils/menuPlacement";
 import { Icon } from "./Icon";
 import "./TextContextMenu.css";
 
@@ -15,6 +16,20 @@ interface MenuState {
 
 export const TextContextMenu: Component = () => {
   const [menu, setMenu] = createSignal<MenuState | null>(null);
+  let menuRef: HTMLDivElement | undefined;
+
+  // 以鼠标位置为起点展开，挂载后按真实尺寸校正：右/下边缘不够就翻转，
+  // 比视口还高时限制高度并出现滚动条。
+  createEffect(() => {
+    const state = menu();
+    if (!state) return;
+    const place = () => {
+      if (!menuRef) return false;
+      positionMenuAtPointer(menuRef, state.x, state.y);
+      return true;
+    };
+    if (!place()) requestAnimationFrame(place);
+  });
 
   const updateSelection = (target: EditableTarget) => {
     const start = target.selectionStart ?? 0;
@@ -82,8 +97,8 @@ export const TextContextMenu: Component = () => {
       editable.focus();
       const selectedText = updateSelection(editable);
       setMenu({
-        x: Math.max(8, Math.min(event.clientX, window.innerWidth - 196)),
-        y: Math.max(8, Math.min(event.clientY, window.innerHeight - 166)),
+        x: event.clientX,
+        y: event.clientY,
         target: editable,
         selectedText,
       });
@@ -110,6 +125,7 @@ export const TextContextMenu: Component = () => {
         <Portal>
           <div
             class="text-context-menu"
+            ref={element => (menuRef = element)}
             style={{ left: `${state().x}px`, top: `${state().y}px` }}
             onMouseDown={event => event.preventDefault()}
           >

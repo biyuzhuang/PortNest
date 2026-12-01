@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="utf-8">
+<title>方案 C · 环境与场景优先 — PortNest 接口调用设计稿</title>
+<style data-src="mock.css">
+/* PortNest 接口调用模块 · 设计稿共用样式
+   令牌对齐 src/styles/tokens.css（极光 aurora 皮肤，明/暗两套）。 */
+
+:root{
+  --surface-shell:#f3f2fa; --surface-base:#ffffff; --surface-raised:#ffffff;
+  --surface-sunken:#f7f6fc; --surface-selected:#ece9fd; --surface-hover:#f4f2fd;
+  --text-1:#16152a; --text-2:#5a5c72; --text-3:#65677a; --on-accent:#ffffff;
+  --accent:#5a4be0; --accent-soft:#eeebff; --accent-line:#d9d2fb;
+  --line:#d8d5e9; --line-strong:#c7c1e0; --line-control:#87829d;
+  --success:#0f7a4f; --warning:#9a5b00; --danger:#c22f38; --info:#1a6bb5;
+  --brand-gradient:linear-gradient(135deg,#6d5efc,#5b5ff0);
+  --h-titlebar:36px; --h-header:36px; --h-row:28px; --h-control:32px; --h-tab:32px; --h-status:26px;
+  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px;
+  --shadow-menu:0 12px 32px rgba(16,14,32,.16),0 2px 6px rgba(16,14,32,.06);
+  --shadow-modal:0 32px 80px rgba(16,14,32,.28),0 4px 14px rgba(16,14,32,.10);
+  --font-ui:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+  --font-mono:"Cascadia Mono","JetBrains Mono","Cascadia Code",Consolas,"Liberation Mono",monospace;
+}
+[data-theme="dark"]{
+  --surface-shell:#0a0912; --surface-base:#12101c; --surface-raised:#191627;
+  --surface-sunken:#07060c; --surface-selected:#241f3d; --surface-hover:#1d1a2c;
+  --text-1:#edecf7; --text-2:#b3aec8; --text-3:#948fa9; --on-accent:#12101c;
+  --accent:#a99bff; --accent-soft:#221d3b; --accent-line:#382f5e;
+  --line:#342d48; --line-strong:#41385e; --line-control:#70698b;
+  --success:#4fd6a0; --warning:#e6b45c; --danger:#ff8b93; --info:#79b8ff;
+  --brand-gradient:linear-gradient(135deg,#8f80ff,#6f6bff);
+  --shadow-menu:0 12px 32px rgba(0,0,0,.45),0 2px 6px rgba(0,0,0,.3);
+  --shadow-modal:0 32px 80px rgba(0,0,0,.6),0 4px 14px rgba(0,0,0,.35);
+}
+
+*{box-sizing:border-box}
+body{margin:0;background:#eceef3;color:var(--text-1);font:13px/1.5 var(--font-ui)}
+[data-theme="dark"] body{background:#07070d}
+
+/* ---------- 评审条（不属于产品界面） ---------- */
+.reviewbar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:16px;
+  padding:0 22px;height:56px;background:#0e1020;color:#c6cbe0;font-size:12.5px;
+  border-bottom:1px solid #1d2136}
+.reviewbar .rb-brand{display:flex;align-items:center;gap:9px;font-weight:650;color:#fff;font-size:13px}
+.reviewbar .rb-brand i{width:18px;height:18px;border-radius:5px;background:linear-gradient(135deg,#8f80ff,#6f6bff);
+  display:grid;place-items:center;font:700 9px/1 var(--font-mono);color:#fff;font-style:normal}
+.reviewbar .rb-sub{color:#7d84a3;font-size:11.5px}
+.seg{display:flex;gap:2px;padding:3px;border-radius:9px;background:#191d33}
+.seg button{appearance:none;border:0;background:transparent;color:#9aa1c0;font:inherit;font-size:12px;
+  padding:6px 12px;border-radius:6px;cursor:pointer;display:flex;align-items:center;gap:7px}
+.seg button i{font-style:normal;font:600 10px var(--font-mono);opacity:.7}
+.seg button.on{background:#2c3355;color:#fff}
+.seg button:not(.on):hover{background:#222741;color:#dfe3f5}
+.reviewbar .rb-spacer{flex:1}
+.rb-btn{appearance:none;border:1px solid #2a3050;background:#171b2e;color:#c6cbe0;font:inherit;font-size:12px;
+  padding:6px 11px;border-radius:7px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.rb-btn:hover{border-color:#3a4270;color:#fff}
+
+/* ---------- 舞台 ---------- */
+.wrap{padding:26px 22px 70px;overflow:hidden}
+.stage{position:relative;width:1440px;transform-origin:top left}
+.app{width:1440px;height:860px;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--surface-base);border-radius:10px;box-shadow:0 20px 64px rgba(12,16,34,.22);position:relative}
+
+/* ---------- 标题栏 ---------- */
+.titlebar{height:var(--h-titlebar);flex:none;display:flex;align-items:center;gap:10px;
+  padding:0 10px;background:var(--surface-shell);border-bottom:1px solid var(--line)}
+.titlebar .brand{display:flex;align-items:center;gap:8px;font-weight:650;font-size:12.5px;color:var(--text-1)}
+.titlebar .brand i{width:18px;height:18px;border-radius:5px;background:var(--brand-gradient);color:#fff;
+  display:grid;place-items:center;font:700 9px/1 var(--font-mono);font-style:normal}
+.titlebar .div{width:1px;height:14px;background:var(--line-strong)}
+.crumbs{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--text-3)}
+.crumbs b{color:var(--text-1);font-weight:550}
+.crumbs .mono{font:11.5px var(--font-mono)}
+.titlebar .right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.search-pill{height:26px;display:flex;align-items:center;gap:7px;padding:0 8px 0 9px;
+  border:1px solid var(--line);border-radius:var(--r-full);background:var(--surface-base);
+  color:var(--text-3);font-size:11.5px}
+.search-pill kbd{font:10px var(--font-mono);border:1px solid var(--line);border-radius:3px;padding:0 3px;color:var(--text-3)}
+.winbtn{width:34px;height:30px;display:grid;place-items:center;border-radius:var(--r-xs);color:var(--text-3);font-size:11px}
+
+/* ---------- 工作区骨架 ---------- */
+.workarea{flex:1;display:flex;min-height:0}
+.rail{width:54px;flex:none;display:flex;flex-direction:column;align-items:center;padding:6px 0 4px;gap:1px;
+  background:var(--surface-shell);border-right:1px solid var(--line)}
+.rail .rb{width:46px;height:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  border-radius:var(--r-sm);color:var(--text-3);font-size:10.5px;position:relative}
+.rail .rb svg{width:18px;height:18px}
+.rail .rb.on{background:var(--accent-soft);color:var(--accent);font-weight:600;box-shadow:inset 2px 0 0 var(--accent)}
+.rail .sp{flex:1}
+.rail .badge-dot{position:absolute;top:8px;right:12px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+
+.aside{width:264px;flex:none;display:flex;flex-direction:column;min-height:0;
+  background:var(--surface-base);border-right:1px solid var(--line)}
+.aside-hd{height:var(--h-header);flex:none;display:flex;align-items:center;gap:7px;padding:0 8px 0 12px;
+  font-size:12px;font-weight:650;color:var(--text-1);border-bottom:1px solid var(--line)}
+.aside-hd .count{font:600 10.5px var(--font-ui);padding:1px 6px;border-radius:var(--r-full);
+  background:var(--surface-sunken);color:var(--text-3)}
+.aside-hd .acts{margin-left:auto;display:flex;gap:1px}
+.iconbtn{width:26px;height:26px;display:grid;place-items:center;border:0;background:transparent;
+  border-radius:var(--r-xs);color:var(--text-3);cursor:default}
+.iconbtn:hover{background:var(--surface-hover);color:var(--text-1)}
+.iconbtn svg{width:15px;height:15px}
+.aside-search{margin:6px 10px 4px;height:30px;display:flex;align-items:center;gap:7px;padding:0 8px;
+  border:1px solid var(--line-control);border-radius:var(--r-sm);color:var(--text-3);font-size:12px;
+  background:var(--surface-sunken)}
+.aside-body{flex:1;overflow:hidden;padding:2px 0 8px}
+.aside-foot{flex:none;border-top:1px solid var(--line);padding:7px 10px;display:flex;align-items:center;gap:7px;font-size:11.5px;color:var(--text-3)}
+
+/* 树行 */
+.row{height:var(--h-row);display:flex;align-items:center;gap:6px;margin:0 6px;padding:0 8px 0 6px;
+  border-radius:var(--r-sm);color:var(--text-1);font-size:12.5px;white-space:nowrap;position:relative}
+.row .nm{overflow:hidden;text-overflow:ellipsis}
+.row .meta{margin-left:auto;font-size:11px;color:var(--text-3);font-variant-numeric:tabular-nums}
+.row .caret{width:10px;flex:none;color:var(--text-3);display:grid;place-items:center}
+.row .caret svg{width:10px;height:10px}
+.row .ico{width:14px;flex:none;display:grid;place-items:center;color:var(--text-3)}
+.row .ico svg{width:14px;height:14px}
+.row.on{background:var(--surface-selected);color:var(--accent);font-weight:550;box-shadow:inset 2px 0 0 var(--accent)}
+.row.on .ico{color:var(--accent)}
+.row.hover{background:var(--surface-hover)}
+.row.l1{padding-left:20px}.row.l2{padding-left:36px}.row.l3{padding-left:52px}
+.row.group{font-size:11px;font-weight:650;letter-spacing:.04em;color:var(--text-3);text-transform:uppercase}
+.sep{height:1px;background:var(--line);margin:6px 12px}
+
+/* 方法徽标 */
+.m{font:600 10px/1 var(--font-mono);letter-spacing:.02em;padding:3px 5px;border-radius:var(--r-xs);flex:none}
+.m.get{color:#1a6bb5;background:rgba(26,107,181,.10)}
+.m.post{color:#0f7a4f;background:rgba(15,122,79,.10)}
+.m.put{color:#9a5b00;background:rgba(154,91,0,.12)}
+.m.del{color:#c22f38;background:rgba(194,47,56,.10)}
+.m.patch{color:#6b4bb5;background:rgba(107,75,181,.12)}
+[data-theme="dark"] .m.get{color:#7cbaff;background:rgba(124,186,255,.14)}
+[data-theme="dark"] .m.post{color:#4ed3a4;background:rgba(78,211,164,.14)}
+[data-theme="dark"] .m.put{color:#e6b45c;background:rgba(230,180,92,.14)}
+[data-theme="dark"] .m.del{color:#ff8b93;background:rgba(255,139,147,.14)}
+[data-theme="dark"] .m.patch{color:#b9a4ff;background:rgba(185,164,255,.14)}
+
+/* ---------- 主区 ---------- */
+.main{flex:1;display:flex;flex-direction:column;min-width:0;background:var(--surface-base)}
+.sessionbar{height:var(--h-header);flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;
+  background:var(--surface-shell);border-bottom:1px solid var(--line)}
+.tabs{display:flex;align-items:center;gap:2px;min-width:0;overflow:hidden}
+.tab{height:var(--h-tab);display:flex;align-items:center;gap:7px;padding:0 9px;border-radius:var(--r-sm);
+  font-size:12.5px;color:var(--text-2);white-space:nowrap}
+.tab.on{background:var(--surface-base);color:var(--text-1);font-weight:550;box-shadow:inset 0 -2px 0 var(--accent)}
+.tab .x{color:var(--text-3);font-size:11px}
+.sessionbar .right{margin-left:auto;display:flex;align-items:center;gap:4px}
+
+.btn{height:var(--h-control);display:inline-flex;align-items:center;gap:6px;padding:0 11px;
+  border:1px solid var(--line-control);border-radius:var(--r-sm);background:var(--surface-base);
+  color:var(--text-1);font:12.5px var(--font-ui);cursor:default;white-space:nowrap}
+.btn svg{width:14px;height:14px}
+.btn.primary{background:var(--accent);border-color:transparent;color:var(--on-accent);font-weight:550}
+.btn.ghost{border-color:transparent;background:transparent;color:var(--text-2)}
+.btn.sm{height:26px;padding:0 8px;font-size:12px}
+.btn.danger{color:var(--danger);border-color:transparent;background:transparent}
+
+.statusbar{height:var(--h-status);flex:none;display:flex;align-items:center;gap:14px;padding:0 12px;
+  background:var(--surface-shell);border-top:1px solid var(--line);font-size:11.5px;color:var(--text-3)}
+.statusbar .dot{width:6px;height:6px;border-radius:50%;background:var(--success);box-shadow:0 0 0 3px rgba(15,122,79,.14)}
+.statusbar .r{margin-left:auto;display:flex;gap:14px;font-variant-numeric:tabular-nums}
+.statusbar .r .mono{font-family:var(--font-mono);font-size:11px}
+
+/* ---------- 通用小件 ---------- */
+.pane{display:flex;flex-direction:column;min-height:0;min-width:0}
+.pane-hd{height:32px;flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;
+  border-bottom:1px solid var(--line);font-size:11.5px;color:var(--text-3);font-weight:600}
+.pane-hd .r{margin-left:auto;display:flex;align-items:center;gap:8px;font-weight:400}
+.field{height:30px;display:flex;align-items:center;gap:8px;padding:0 9px;border:1px solid var(--line-control);
+  border-radius:var(--r-sm);background:var(--surface-base);font-size:12.5px;color:var(--text-1);min-width:0}
+.field.mono{font-family:var(--font-mono);font-size:12px}
+.field.sunken{background:var(--surface-sunken)}
+.field .ph{color:var(--text-3)}
+.field.focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(90,75,224,.14)}
+.chip{height:22px;display:inline-flex;align-items:center;gap:5px;padding:0 8px;border-radius:var(--r-full);
+  background:var(--surface-sunken);color:var(--text-2);font-size:11.5px;white-space:nowrap}
+.chip.on{background:var(--accent-soft);color:var(--accent);font-weight:550}
+.kbd{font:10.5px var(--font-mono);border:1px solid var(--line);border-radius:3px;padding:1px 4px;color:var(--text-3)}
+.tag{height:20px;display:inline-flex;align-items:center;padding:0 6px;border-radius:var(--r-xs);
+  font-size:11px;font-weight:600;background:var(--surface-sunken);color:var(--text-2)}
+.tag.ok{color:var(--success);background:rgba(15,122,79,.10)}
+.tag.warn{color:var(--warning);background:rgba(154,91,0,.12)}
+.tag.err{color:var(--danger);background:rgba(194,47,56,.10)}
+.empty{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:40px;text-align:center}
+.empty .blk{width:46px;height:46px;border-radius:var(--r-md);background:var(--accent-soft);color:var(--accent);
+  display:grid;place-items:center}
+.empty .blk svg{width:22px;height:22px}
+.empty h3{margin:2px 0 0;font-size:14px;font-weight:650}
+.empty p{margin:0;font-size:12px;color:var(--text-3);max-width:420px;line-height:1.7}
+
+/* 键值表 */
+.kv{display:flex;flex-direction:column;min-height:0}
+.kv-row{display:grid;grid-template-columns:18px minmax(110px,220px) 1fr 26px;align-items:center;gap:0;
+  border-bottom:1px solid var(--line);min-height:30px;font-size:12.5px}
+.kv-row.head{color:var(--text-3);font-size:11px;font-weight:600;min-height:26px;background:var(--surface-sunken)}
+.kv-row > div{padding:5px 9px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kv-row .ck{display:grid;place-items:center;color:var(--accent)}
+.kv-row .k{color:var(--text-1);font-family:var(--font-mono);font-size:12px}
+.kv-row .v{color:var(--text-2);font-family:var(--font-mono);font-size:12px;border-left:1px solid var(--line)}
+.kv-row .act{color:var(--text-3);display:grid;place-items:center}
+
+/* 代码 / JSON */
+.code{margin:0;padding:10px 12px;font:12px/1.72 var(--font-mono);color:var(--text-1);
+  overflow:auto;background:var(--surface-sunken);tab-size:2;white-space:pre}
+.code .k{color:var(--info)}
+.code .s{color:var(--success)}
+.code .n{color:var(--warning)}
+.code .b{color:#6b4bb5}
+.code .c{color:var(--text-3)}
+.code .p{color:var(--text-3)}
+.code .ln{color:var(--text-3);user-select:none;display:inline-block;width:26px;text-align:right;margin-right:12px}
+[data-theme="dark"] .code .b{color:#b9a4ff}
+.code-light{background:var(--surface-base)}
+
+/* 遮罩与弹窗 */
+.scrim{position:absolute;inset:0;background:rgba(10,9,18,.42);display:grid;place-items:center;z-index:40}
+.modal{width:620px;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--r-lg);
+  box-shadow:var(--shadow-modal);overflow:hidden}
+.modal-hd{display:flex;align-items:flex-start;gap:10px;padding:16px 18px 12px}
+.modal-hd h2{margin:0;font-size:15px;font-weight:650}
+.modal-hd p{margin:3px 0 0;font-size:12px;color:var(--text-3)}
+.modal-hd .x{margin-left:auto;color:var(--text-3)}
+.modal-body{padding:0 18px 6px;display:flex;flex-direction:column;gap:12px}
+.modal-foot{display:flex;align-items:center;gap:8px;padding:12px 18px;border-top:1px solid var(--line);background:var(--surface-sunken)}
+.modal-foot .r{margin-left:auto;display:flex;gap:8px}
+.lbl{font-size:11.5px;font-weight:600;color:var(--text-2);margin-bottom:5px;display:block}
+.lbl .opt{font-weight:400;color:var(--text-3);margin-left:5px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}
+.hint{font-size:11.5px;color:var(--text-3);line-height:1.6}
+
+/* 设置页 */
+.settings{flex:1;display:flex;min-height:0}
+.settings-nav{width:196px;flex:none;border-right:1px solid var(--line);padding:8px;background:var(--surface-base)}
+.settings-nav .it{height:32px;display:flex;align-items:center;gap:8px;padding:0 9px;border-radius:var(--r-sm);
+  color:var(--text-2);font-size:12.5px}
+.settings-nav .it.on{background:var(--accent-soft);color:var(--accent);font-weight:550;box-shadow:inset 2px 0 0 var(--accent)}
+.settings-nav .it svg{width:14px;height:14px}
+.settings-body{flex:1;overflow:hidden;padding:16px 22px;background:var(--surface-base)}
+.settings-body h2{margin:0 0 2px;font-size:16px;font-weight:650}
+.settings-body .lead{margin:0 0 14px;font-size:12px;color:var(--text-3)}
+.card{border:1px solid var(--line);border-radius:var(--r-md);background:var(--surface-base);overflow:hidden}
+.card-hd{padding:10px 12px 8px;border-bottom:1px solid var(--line);background:var(--surface-sunken)}
+.card-hd b{display:block;font-size:12.5px}
+.card-hd span{font-size:11.5px;color:var(--text-3)}
+.card-bd{padding:4px 12px 10px}
+.set-row{display:flex;align-items:center;gap:14px;padding:9px 0;border-bottom:1px solid var(--line)}
+.set-row:last-child{border-bottom:0}
+.set-row .txt{flex:1;min-width:0}
+.set-row .txt b{display:block;font-size:12.5px;font-weight:550}
+.set-row .txt small{display:block;font-size:11.5px;color:var(--text-3);margin-top:1px}
+.sw{width:34px;height:19px;border-radius:var(--r-full);background:var(--line-strong);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;
+  background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+.sw.on{background:var(--accent)}
+.sw.on::after{left:17px}
+.sel{height:28px;min-width:120px;display:flex;align-items:center;justify-content:space-between;gap:10px;
+  padding:0 8px;border:1px solid var(--line-control);border-radius:var(--r-sm);font-size:12px;color:var(--text-1)}
+.cols2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+
+/* 表格 */
+.tbl{width:100%;border-collapse:collapse;font-size:12px}
+.tbl th{text-align:left;font-size:11px;font-weight:600;color:var(--text-3);padding:6px 10px;
+  background:var(--surface-sunken);border-bottom:1px solid var(--line);white-space:nowrap}
+.tbl td{padding:7px 10px;border-bottom:1px solid var(--line);color:var(--text-2);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:0}
+.tbl .mono{font-family:var(--font-mono);font-size:11.5px;color:var(--text-1)}
+.tbl .num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* 说明注记（贴在画面外，供评审阅读） */
+.caption{max-width:1440px;margin:14px auto 0;color:#5b6072;font-size:12px;line-height:1.75}
+.caption b{color:#22263a}
+
+/* 图标：内联 symbol + use，24 栅格、1.8 描边（与 Icon.tsx 一致） */
+svg.ic{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;
+  width:16px;height:16px;flex:none;display:inline-block;vertical-align:middle}
+svg.ic.sm{width:14px;height:14px}
+svg.ic.lg{width:18px;height:18px}
+
+/* ---------- 接口工作区通用件 ---------- */
+.reqbar{flex:none;display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.reqbar .method{height:32px;display:flex;align-items:center;gap:8px;padding:0 10px;border:1px solid var(--line-control);
+  border-radius:var(--r-sm);font:600 12px var(--font-mono);color:var(--success);background:var(--surface-base);flex:none}
+.reqbar .url{flex:1;height:32px;display:flex;align-items:center;padding:0 10px;border:1px solid var(--line-control);
+  border-radius:var(--r-sm);background:var(--surface-sunken);font:12px var(--font-mono);color:var(--text-1);
+  overflow:hidden;white-space:nowrap}
+.reqbar .url .var{color:var(--warning);background:rgba(154,91,0,.10);border-radius:3px;padding:0 3px}
+.reqbar .url .base{color:var(--text-3)}
+.send{height:32px;display:flex;align-items:center;gap:7px;padding:0 14px;border:0;border-radius:var(--r-sm);
+  background:var(--accent);color:var(--on-accent);font:600 12.5px var(--font-ui);flex:none}
+
+.stabs{flex:none;display:flex;align-items:center;gap:2px;padding:0 10px;border-bottom:1px solid var(--line);
+  background:var(--surface-base);height:32px}
+.stab{height:32px;display:flex;align-items:center;gap:6px;padding:0 9px;font-size:12px;color:var(--text-2);
+  position:relative;white-space:nowrap}
+.stab.on{color:var(--text-1);font-weight:600}
+.stab.on::after{content:"";position:absolute;left:8px;right:8px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px}
+.stab .n{font:600 10px var(--font-ui);padding:0 4px;border-radius:var(--r-full);background:var(--surface-sunken);color:var(--text-3)}
+.stab.on .n{background:var(--accent-soft);color:var(--accent)}
+
+.split{flex:1;display:flex;min-height:0;min-width:0}
+.split.col{flex-direction:column}
+.gutter{flex:none;background:var(--line);position:relative}
+.gutter.h{height:1px}
+.gutter.v{width:1px}
+.resp-hd{flex:none;height:34px;display:flex;align-items:center;gap:10px;padding:0 12px;border-bottom:1px solid var(--line);
+  font-size:12px;color:var(--text-2);background:var(--surface-base)}
+.resp-hd .stat{font-weight:650;color:var(--success)}
+.resp-hd .r{margin-left:auto;display:flex;align-items:center;gap:12px;color:var(--text-3);font-size:11.5px;font-variant-numeric:tabular-nums}
+.resp-hd .r .mono{font-family:var(--font-mono);font-size:11px}
+.tabsel{display:flex;align-items:center;gap:2px}
+.tabsel .it{height:22px;display:flex;align-items:center;padding:0 8px;border-radius:var(--r-xs);font-size:11.5px;color:var(--text-3)}
+.tabsel .it.on{background:var(--surface-sunken);color:var(--text-1);font-weight:550}
+
+/* 环境胶囊 */
+.env{height:26px;display:flex;align-items:center;gap:7px;padding:0 7px 0 9px;border:1px solid var(--line);
+  border-radius:var(--r-full);background:var(--surface-base);font-size:11.5px;color:var(--text-2)}
+.env .d{width:6px;height:6px;border-radius:50%;background:var(--warning)}
+.env b{color:var(--text-1);font-weight:600}
+
+/* 历史 / 运行抽屉 */
+.drawer{flex:none;border-top:1px solid var(--line);background:var(--surface-base)}
+.drawer-hd{height:30px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:11.5px;
+  color:var(--text-3);font-weight:600}
+.drawer-hd .r{margin-left:auto;display:flex;gap:8px;font-weight:400}
+.hrow{height:28px;display:flex;align-items:center;gap:9px;padding:0 12px;font-size:12px;color:var(--text-2)}
+.hrow.on{background:var(--surface-selected);color:var(--accent);box-shadow:inset 2px 0 0 var(--accent)}
+.hrow .tm{margin-left:auto;font:11px var(--font-mono);color:var(--text-3);font-variant-numeric:tabular-nums}
+
+</style>
+<style>
+  /* 方案 C 专属：环境 / 变量 / 文档 */
+  .newtab{width:720px;background:var(--surface-raised);border:1px solid var(--line);border-radius:var(--r-lg);
+    box-shadow:var(--shadow-modal);overflow:hidden}
+  .newtab .hd{display:flex;align-items:center;gap:8px;padding:14px 16px 10px}
+  .newtab .hd b{font-size:14px}
+  .newtab .hd .x{margin-left:auto;color:var(--text-3)}
+  .newtab .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:4px 16px 16px}
+  .typecard{border:1px solid var(--line);border-radius:var(--r-md);padding:12px;display:flex;gap:11px;align-items:flex-start;background:var(--surface-base)}
+  .typecard.on{border-color:var(--accent);box-shadow:0 0 0 3px rgba(90,75,224,.12);background:var(--accent-soft)}
+  .typecard .ib{width:32px;height:32px;flex:none;border-radius:var(--r-sm);display:grid;place-items:center;
+    background:var(--surface-sunken);color:var(--text-2)}
+  .typecard.on .ib{background:var(--surface-base);color:var(--accent)}
+  .typecard b{display:block;font-size:12.5px;color:var(--text-1)}
+  .typecard small{display:block;font-size:11.5px;color:var(--text-3);margin-top:2px;line-height:1.5}
+  .steps{display:flex;align-items:center;gap:0;padding:12px 18px 14px}
+  .step{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-3)}
+  .step i{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font:600 10px var(--font-mono);
+    background:var(--surface-sunken);color:var(--text-3);font-style:normal}
+  .step.on{color:var(--text-1);font-weight:550}
+  .step.on i{background:var(--accent);color:var(--on-accent)}
+  .step.done i{background:var(--accent-soft);color:var(--accent)}
+  .step .line{width:52px;height:1px;background:var(--line);margin:0 10px}
+  .envpanel{width:296px;flex:none;border-left:1px solid var(--line);background:var(--surface-base);display:flex;flex-direction:column}
+  .envpanel .hd{padding:10px 12px 8px;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .envpanel .hd b{font-size:12px}
+  .envpanel .bd{flex:1;overflow:hidden;padding:4px 0}
+  .vrow{height:28px;display:flex;align-items:center;gap:8px;padding:0 12px;font-size:11.5px;
+    font-family:var(--font-mono);color:var(--text-2);white-space:nowrap;overflow:hidden}
+  .vrow .k{color:var(--text-1)}
+  .vrow .val{margin-left:auto;color:var(--text-3);overflow:hidden;text-overflow:ellipsis}
+  .vrow .lock{color:var(--warning)}
+  .doc h1{margin:0;font-size:16px;font-weight:650;color:var(--text-1)}
+  .doc p{margin:6px 0 0;font-size:12px;color:var(--text-3);line-height:1.7}
+  .doc .meta{display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="M4 7l5 5-5 5M12.5 17H20"/></symbol>
+  <symbol id="i-db" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+  <symbol id="i-api" viewBox="0 0 24 24"><path d="M9 4H7v16h2M15 4h2v16h-2"/></symbol>
+  <symbol id="i-ai" viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M4.2 4.2l1.9 1.9M17.9 17.9l1.9 1.9M2.5 12h2.6M18.9 12h2.6M4.2 19.8l1.9-1.9M17.9 6.1l1.9-1.9"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="18" cy="12" r="1.2"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7.5A1.5 1.5 0 014.5 6h4l2 2.5h7A1.5 1.5 0 0119 10v7.5A1.5 1.5 0 0117.5 19h-13A1.5 1.5 0 013 17.5z"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M4.5 12.5l15-7.5-5 15-2.6-5.6z"/></symbol>
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M5 4h11l3 3v13H5z"/><path d="M9 4v5h6V4M8 20v-6h8v6"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 5l12 7-12 7z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l8 4.5-8 4.5-8-4.5z"/><path d="M4 12l8 4.5 8-4.5M4 16.5L12 21l8-4.5"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="12" r="3.4"/><path d="M11.4 12H20M17 12v3M14 12v2.4"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 005.7 0l2.3-2.3a4 4 0 00-5.7-5.7L11 7.3"/><path d="M14 10a4 4 0 00-5.7 0L6 12.3a4 4 0 005.7 5.7l1.3-1.3"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 19h14"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.4 2.4 3.6 5.4 3.6 8.5S14.4 18.1 12 20.5C9.6 18.1 8.4 15.1 8.4 12S9.6 5.9 12 3.5z"/></symbol>
+</svg>
+
+<div class="reviewbar">
+  <div class="rb-brand"><i>PN</i>方案 C · 环境与场景优先</div>
+  <div class="rb-sub">环境、变量、断言与集合运行是主线：一个请求 = 一份可执行的文档</div>
+  <div class="seg">
+    <button data-screen="entry"><i>01</i>入口</button>
+    <button data-screen="create"><i>02</i>新建</button>
+    <button data-screen="workspace"><i>03</i>工作区</button>
+    <button data-screen="settings"><i>04</i>设置</button>
+  </div>
+  <div class="rb-spacer"></div>
+  <button class="rb-btn" data-toggle-theme>☀ 浅色</button>
+  <a class="rb-btn" href="index.html">← 返回对比</a>
+</div>
+
+<div class="wrap">
+<div class="stage">
+
+<!-- ============================ 01 入口 ============================ -->
+<section class="screen" data-screen="entry">
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><svg class="ic sm"><use href="#i-api"/></svg><b>接口</b><span>/</span><span>工作区总览</span></div>
+      <div class="right">
+        <div class="search-pill"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索请求、集合、环境</span><kbd>Ctrl K</kbd></div>
+        <div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div>
+      </div>
+    </div>
+    <div class="workarea">
+      <nav class="rail">
+        <div class="rb"><svg class="ic lg"><use href="#i-layers"/></svg>资产</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-terminal"/></svg>终端</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-db"/></svg>数据库</div>
+        <div class="rb on"><svg class="ic lg"><use href="#i-api"/></svg>接口</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-ai"/></svg>AI</div>
+        <div class="sp"></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-gear"/></svg>设置</div>
+      </nav>
+      <aside class="aside">
+        <div class="aside-hd">集合<span class="count">12</span>
+          <div class="acts"><button class="iconbtn"><svg class="ic sm"><use href="#i-plus"/></svg></button><button class="iconbtn"><svg class="ic sm"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="aside-search"><svg class="ic sm"><use href="#i-search"/></svg><span>筛选集合与请求</span></div>
+        <div class="aside-body">
+          <div class="row group">项目</div>
+          <div class="row"><span class="caret"><svg viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></span><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">PortNest 示例 API</span><span class="meta">9</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">用户服务</span><span class="meta">4</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">订单服务</span><span class="meta">3</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">鉴权</span><span class="meta">2</span></div>
+          <div class="sep"></div>
+          <div class="row group">运行</div>
+          <div class="row"><span class="ico"><svg><use href="#i-play"/></svg></span><span class="nm">集合运行器</span><span class="meta">3 次</span></div>
+          <div class="row"><span class="ico"><svg><use href="#i-key"/></svg></span><span class="nm">环境与变量</span><span class="meta">3</span></div>
+        </div>
+        <div class="aside-foot"><span class="env"><span class="d"></span>环境 <b>预发</b></span><span style="margin-left:auto">3 套</span></div>
+      </aside>
+      <main class="main">
+        <div class="sessionbar">
+          <div class="tabs"><div class="tab on"><svg class="ic sm"><use href="#i-api"/></svg>工作区总览<span class="x">✕</span></div></div>
+          <div class="right"><button class="btn ghost sm"><svg class="ic sm"><use href="#i-play"/></svg>运行集合</button></div>
+        </div>
+        <div style="flex:1;overflow:hidden">
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:14px">
+            <div class="card"><div class="card-bd" style="padding:12px">
+              <div class="hint">集合</div><div style="font-size:20px;font-weight:650;margin-top:2px">12</div>
+              <div class="hint" style="margin-top:2px">9 个已保存 · 3 个草稿</div>
+            </div></div>
+            <div class="card"><div class="card-bd" style="padding:12px">
+              <div class="hint">环境</div><div style="font-size:20px;font-weight:650;margin-top:2px">3</div>
+              <div class="hint" style="margin-top:2px">本地 · 预发 · 生产</div>
+            </div></div>
+            <div class="card"><div class="card-bd" style="padding:12px">
+              <div class="hint">最近一次集合运行</div><div style="font-size:20px;font-weight:650;margin-top:2px">18/20</div>
+              <div class="hint" style="margin-top:2px">2 个断言失败 · 11-30 16:12</div>
+            </div></div>
+          </div>
+          <div style="padding:0 14px">
+            <div class="card">
+              <div class="card-hd" style="display:flex;align-items:center;gap:8px"><b style="flex:1">用户服务</b><span>4 个请求 · 最近更新 11-29</span></div>
+              <table class="tbl">
+                <tr><th style="width:64px">方法</th><th>请求</th><th style="width:220px">断言</th><th style="width:110px">最近结果</th><th style="width:120px">环境</th></tr>
+                <tr><td><span class="m get">GET</span></td><td><b style="color:var(--text-1)">获取用户列表</b><div class="hint"><span class="mono">/v1/users?page={{page}}</span></div></td><td>3 条</td><td><span class="tag ok">200</span></td><td class="mono">预发</td></tr>
+                <tr><td><span class="m post">POST</span></td><td><b style="color:var(--text-1)">创建用户</b><div class="hint"><span class="mono">/v1/users</span></div></td><td>5 条</td><td><span class="tag ok">201</span></td><td class="mono">预发</td></tr>
+                <tr><td><span class="m get">GET</span></td><td><b style="color:var(--text-1)">获取用户详情</b><div class="hint"><span class="mono">/v1/users/{{userId}}</span></div></td><td>2 条</td><td><span class="tag err">404</span></td><td class="mono">本地</td></tr>
+                <tr><td><span class="m del">DEL</span></td><td><b style="color:var(--text-1)">删除用户</b><div class="hint"><span class="mono">/v1/users/{{userId}}</span></div></td><td>1 条</td><td><span class="tag">未运行</span></td><td class="mono">—</td></tr>
+              </table>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>本地存储 · 3 套环境</span>
+      <span class="r"><span>上次运行 20 个请求 · 18 通过</span><span class="mono">SQLite · 加密</span><span>v0.7.0</span></span>
+    </div>
+
+    <div class="scrim">
+      <div class="newtab">
+        <div class="hd"><b>新建标签页</b><span class="hint">选择要打开的模块</span><div class="x"><svg class="ic"><use href="#i-close"/></svg></div></div>
+        <div class="grid">
+          <div class="typecard"><div class="ib"><svg class="ic"><use href="#i-terminal"/></svg></div><div><b>终端</b><small>SSH 或本地 Shell</small></div></div>
+          <div class="typecard"><div class="ib"><svg class="ic"><use href="#i-db"/></svg></div><div><b>数据库</b><small>MySQL / PostgreSQL / 瀚高</small></div></div>
+          <div class="typecard on"><div class="ib"><svg class="ic"><use href="#i-api"/></svg></div><div><b>接口请求</b><small>从集合中打开，或新建一个请求</small></div></div>
+          <div class="typecard"><div class="ib"><svg class="ic"><use href="#i-play"/></svg></div><div><b>集合运行</b><small>选集合 + 环境批量执行并出报告</small></div></div>
+        </div>
+        <div style="padding:0 16px 14px">
+          <div class="card">
+            <div class="card-bd" style="padding:10px 12px;display:flex;align-items:center;gap:10px">
+              <span class="env"><span class="d"></span>环境 <b>预发</b></span>
+              <span class="hint">新标签会继承当前环境；集合运行器可单独指定。</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 02 新建（向导） ============================ -->
+<section class="screen" data-screen="create" hidden>
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><svg class="ic sm"><use href="#i-api"/></svg><b>接口</b><span>/</span><span>新建请求</span><span>/</span><span>第 2 步：定义请求</span></div>
+      <div class="right"><div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div></div>
+    </div>
+    <div class="workarea">
+      <nav class="rail">
+        <div class="rb"><svg class="ic lg"><use href="#i-layers"/></svg>资产</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-terminal"/></svg>终端</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-db"/></svg>数据库</div>
+        <div class="rb on"><svg class="ic lg"><use href="#i-api"/></svg>接口</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-ai"/></svg>AI</div>
+        <div class="sp"></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-gear"/></svg>设置</div>
+      </nav>
+      <aside class="aside">
+        <div class="aside-hd">集合<span class="count">12</span>
+          <div class="acts"><button class="iconbtn"><svg class="ic sm"><use href="#i-plus"/></svg></button></div>
+        </div>
+        <div class="aside-body" style="padding-top:8px">
+          <div class="row group">选择归属</div>
+          <div class="row"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">PortNest 示例 API</span></div>
+          <div class="row l1 on"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">用户服务</span><span class="meta">4</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">订单服务</span><span class="meta">3</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">鉴权</span><span class="meta">2</span></div>
+        </div>
+        <div class="aside-foot"><span class="env"><span class="d"></span>环境 <b>预发</b></span></div>
+      </aside>
+      <main class="main">
+        <div class="sessionbar">
+          <div class="tabs"><div class="tab on"><svg class="ic sm"><use href="#i-plus"/></svg>新建请求<span class="x">✕</span></div></div>
+          <div class="right"><button class="btn ghost sm">取消</button></div>
+        </div>
+
+        <div class="steps" style="border-bottom:1px solid var(--line)">
+          <div class="step done"><i>✓</i>归属与环境</div><div class="line"></div>
+          <div class="step on"><i>2</i>定义请求</div><div class="line"></div>
+          <div class="step"><i>3</i>断言与示例</div>
+        </div>
+
+        <div class="split">
+          <div class="pane" style="flex:1;padding:14px 16px;gap:12px;overflow:hidden">
+            <div class="grid2">
+              <div>
+                <label class="lbl">请求名称</label>
+                <div class="field focus">获取用户详情</div>
+              </div>
+              <div>
+                <label class="lbl">标识<span class="opt">用于集合运行报告</span></label>
+                <div class="field mono">user.detail</div>
+              </div>
+            </div>
+            <div>
+              <label class="lbl">请求地址</label>
+              <div style="display:flex;gap:8px">
+                <div class="field" style="width:104px;justify-content:space-between"><span class="m get">GET</span><span style="color:var(--text-3)">▾</span></div>
+                <div class="field mono sunken" style="flex:1"><span class="base">{{baseUrl}}</span><span>/v1/users/</span><span style="color:var(--warning)">{{userId}}</span></div>
+              </div>
+            </div>
+            <div class="grid2">
+              <div>
+                <label class="lbl">变量来源</label>
+                <div class="field" style="justify-content:space-between"><span>用户服务 · 集合变量</span><span style="color:var(--text-3)">▾</span></div>
+              </div>
+              <div>
+                <label class="lbl">运行顺序</label>
+                <div class="field" style="justify-content:space-between"><span>排在「创建用户」之后</span><span style="color:var(--text-3)">▾</span></div>
+              </div>
+            </div>
+            <div class="card" style="flex:1;min-height:0;display:flex;flex-direction:column">
+              <div class="card-hd" style="display:flex;align-items:center;gap:8px"><b style="flex:1">断言</b><span>3 条 · 从响应自动提取 1 条</span></div>
+              <div class="card-bd" style="padding:0">
+                <div class="kv">
+                  <div class="kv-row head"><div></div><div>检查项</div><div>期望值</div><div></div></div>
+                  <div class="kv-row"><div class="ck"><svg class="ic sm"><use href="#i-check"/></svg></div><div class="k">状态码</div><div class="v">等于 200</div><div class="act"><svg class="ic sm"><use href="#i-close"/></svg></div></div>
+                  <div class="kv-row"><div class="ck"><svg class="ic sm"><use href="#i-check"/></svg></div><div class="k">$.data.id</div><div class="v">等于 <span style="color:var(--warning)">{{userId}}</span></div><div class="act"><svg class="ic sm"><use href="#i-close"/></svg></div></div>
+                  <div class="kv-row"><div class="ck"><svg class="ic sm"><use href="#i-check"/></svg></div><div class="k">响应时间</div><div class="v">小于 500 ms</div><div class="act"><svg class="ic sm"><use href="#i-close"/></svg></div></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="envpanel">
+            <div class="hd"><svg class="ic sm"><use href="#i-key"/></svg><b>变量解析</b><span class="chip on" style="margin-left:auto">预发</span></div>
+            <div class="bd">
+              <div class="vrow"><span class="k">baseUrl</span><span class="val">https://staging.portnest.dev</span></div>
+              <div class="vrow"><span class="k">userId</span><span class="val">128</span></div>
+              <div class="vrow"><span class="k">token</span><span class="val"><span class="lock">••••••</span> 集合变量</span></div>
+              <div class="vrow"><span class="k">pageSize</span><span class="val">20</span></div>
+              <div class="sep" style="margin:8px 12px"></div>
+              <div class="vrow" style="height:auto;padding-bottom:4px"><span class="k" style="font-family:var(--font-ui);font-weight:600;font-size:11px;color:var(--text-3)">解析结果</span></div>
+              <div style="padding:0 12px 8px;font:11.5px/1.7 var(--font-mono);color:var(--text-2);word-break:break-all">
+                GET https://staging.portnest.dev/v1/users/128
+              </div>
+              <div class="sep" style="margin:8px 12px"></div>
+              <div style="padding:0 12px;display:flex;flex-direction:column;gap:7px">
+                <div class="hint"><b style="color:var(--text-2)">引用了 2 个变量</b><br>其中 1 个为 secret，导出时不会写出。</div>
+                <button class="btn sm" style="justify-content:center"><svg class="ic sm"><use href="#i-link"/></svg>在环境中编辑</button>
+              </div>
+            </div>
+            <div style="padding:10px 12px;border-top:1px solid var(--line);display:flex;gap:8px">
+              <button class="btn ghost" style="flex:1">上一步</button>
+              <button class="btn primary" style="flex:1">下一步</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>新建请求 · 第 2 步</span>
+      <span class="r"><span>归属 示例 API / 用户服务</span><span class="mono">环境 预发</span><span>v0.7.0</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 03 工作区 ============================ -->
+<section class="screen" data-screen="workspace" hidden>
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><svg class="ic sm"><use href="#i-api"/></svg><b>示例 API</b><span>/</span><span>用户服务</span><span>/</span><span>获取用户列表</span></div>
+      <div class="right">
+        <div class="search-pill"><svg class="ic sm"><use href="#i-search"/></svg><span>搜索请求、集合、环境</span><kbd>Ctrl K</kbd></div>
+        <div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div>
+      </div>
+    </div>
+    <div class="workarea">
+      <nav class="rail">
+        <div class="rb"><svg class="ic lg"><use href="#i-layers"/></svg>资产</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-terminal"/></svg>终端</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-db"/></svg>数据库</div>
+        <div class="rb on"><svg class="ic lg"><use href="#i-api"/></svg>接口</div>
+        <div class="rb"><svg class="ic lg"><use href="#i-ai"/></svg>AI</div>
+        <div class="sp"></div>
+        <div class="rb"><svg class="ic lg"><use href="#i-gear"/></svg>设置</div>
+      </nav>
+      <aside class="aside">
+        <div class="aside-hd">集合<span class="count">12</span>
+          <div class="acts"><button class="iconbtn"><svg class="ic sm"><use href="#i-plus"/></svg></button><button class="iconbtn"><svg class="ic sm"><use href="#i-more"/></svg></button></div>
+        </div>
+        <div class="aside-search"><svg class="ic sm"><use href="#i-search"/></svg><span>筛选集合与请求</span></div>
+        <div class="aside-body">
+          <div class="row"><span class="caret"><svg viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></span><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">PortNest 示例 API</span><span class="meta">9</span></div>
+          <div class="row l1"><span class="caret"><svg viewBox="0 0 24 24" style="transform:rotate(90deg)"><use href="#i-chevron"/></svg></span><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">用户服务</span><span class="meta">4</span></div>
+          <div class="row l2 on"><span class="m get">GET</span><span class="nm">获取用户列表</span></div>
+          <div class="row l2"><span class="m post">POST</span><span class="nm">创建用户</span></div>
+          <div class="row l2"><span class="m get">GET</span><span class="nm">获取用户详情</span></div>
+          <div class="row l2"><span class="m del">DEL</span><span class="nm">删除用户</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">订单服务</span><span class="meta">3</span></div>
+          <div class="row l1"><span class="ico"><svg><use href="#i-folder"/></svg></span><span class="nm">鉴权</span><span class="meta">2</span></div>
+          <div class="sep"></div>
+          <div class="row group">运行</div>
+          <div class="row"><span class="ico"><svg><use href="#i-play"/></svg></span><span class="nm">运行本集合</span></div>
+          <div class="row"><span class="ico"><svg><use href="#i-key"/></svg></span><span class="nm">环境与变量</span></div>
+        </div>
+        <div class="aside-foot"><span class="env"><span class="d"></span>环境 <b>预发</b></span><span style="margin-left:auto">3 套</span></div>
+      </aside>
+
+      <main class="main">
+        <div class="sessionbar">
+          <div class="tabs">
+            <div class="tab on"><span class="m get">GET</span>获取用户列表<span class="x">✕</span></div>
+            <div class="tab"><svg class="ic sm"><use href="#i-play"/></svg>集合运行<span class="x">✕</span></div>
+          </div>
+          <div class="right">
+            <button class="btn ghost sm"><svg class="ic sm"><use href="#i-doc"/></svg>文档</button>
+            <div class="env"><span class="d"></span>环境 <b>预发</b><span style="color:var(--text-3)">▾</span></div>
+          </div>
+        </div>
+
+        <div style="padding:12px 14px 8px;border-bottom:1px solid var(--line)" class="doc">
+          <h1>获取用户列表</h1>
+          <p>分页返回当前租户下的用户。需要 <code class="mono">user:read</code> 权限；被软删除的用户不会出现在结果里。</p>
+          <div class="meta">
+            <span class="m get">GET</span>
+            <span class="mono" style="font-size:12px">{{baseUrl}}/v1/users</span>
+            <span class="chip">需要鉴权</span><span class="chip">3 条断言</span><span class="chip on">最近 200 · 86ms</span>
+          </div>
+        </div>
+
+        <div class="stabs">
+          <div class="stab on">请求<span class="n">2</span></div>
+          <div class="stab">响应<span class="n">1</span></div>
+          <div class="stab">断言<span class="n">3</span></div>
+          <div class="stab">示例<span class="n">2</span></div>
+          <div class="stab">变更记录</div>
+        </div>
+
+        <div class="split">
+          <div class="pane" style="flex:1;border-right:1px solid var(--line)">
+            <div class="kv">
+              <div class="kv-row head"><div></div><div>参数</div><div>值</div><div></div></div>
+              <div class="kv-row"><div class="ck"><svg class="ic sm"><use href="#i-check"/></svg></div><div class="k">page</div><div class="v">1</div><div class="act"><svg class="ic sm"><use href="#i-close"/></svg></div></div>
+              <div class="kv-row"><div class="ck"><svg class="ic sm"><use href="#i-check"/></svg></div><div class="k">page_size</div><div class="v"><span style="color:var(--warning)">{{pageSize}}</span></div><div class="act"><svg class="ic sm"><use href="#i-close"/></svg></div></div>
+            </div>
+            <div class="pane-hd" style="border-top:1px solid var(--line)">示例响应<span class="r"><span class="chip">200 成功</span><span class="chip">404 不存在</span></span></div>
+            <pre class="code" style="flex:1"><span class="ln">1</span><span class="p">{</span>
+<span class="ln">2</span>  <span class="k">"data"</span><span class="p">: [</span>
+<span class="ln">3</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">1</span><span class="p">,</span> <span class="k">"name"</span><span class="p">:</span> <span class="s">"林晚"</span><span class="p">,</span> <span class="k">"role"</span><span class="p">:</span> <span class="s">"admin"</span> <span class="p">},</span>
+<span class="ln">4</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">2</span><span class="p">,</span> <span class="k">"name"</span><span class="p">:</span> <span class="s">"周叙"</span><span class="p">,</span> <span class="k">"role"</span><span class="p">:</span> <span class="s">"member"</span> <span class="p">}</span>
+<span class="ln">5</span>  <span class="p">],</span>
+<span class="ln">6</span>  <span class="k">"total"</span><span class="p">:</span> <span class="n">128</span>
+<span class="ln">7</span><span class="p">}</span></pre>
+          </div>
+          <div class="pane" style="flex:1.1">
+            <div class="resp-hd">
+              <span class="stat">200 OK</span><span class="tag">86 ms</span>
+              <div class="r"><span>发送</span><span class="kbd">Ctrl ↵</span></div>
+            </div>
+            <pre class="code" style="flex:1"><span class="ln">1</span><span class="p">{</span>
+<span class="ln">2</span>  <span class="k">"data"</span><span class="p">: [</span>
+<span class="ln">3</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">1</span><span class="p">,</span> <span class="k">"name"</span><span class="p">:</span> <span class="s">"林晚"</span><span class="p">,</span> <span class="k">"role"</span><span class="p">:</span> <span class="s">"admin"</span><span class="p">,</span> <span class="k">"email"</span><span class="p">:</span> <span class="s">"lin@pn.dev"</span> <span class="p">},</span>
+<span class="ln">4</span>    <span class="p">{</span> <span class="k">"id"</span><span class="p">:</span> <span class="n">2</span><span class="p">,</span> <span class="k">"name"</span><span class="p">:</span> <span class="s">"周叙"</span><span class="p">,</span> <span class="k">"role"</span><span class="p">:</span> <span class="s">"member"</span><span class="p">,</span> <span class="k">"email"</span><span class="p">:</span> <span class="s">"zhou@pn.dev"</span> <span class="p">}</span>
+<span class="ln">5</span>  <span class="p">],</span>
+<span class="ln">6</span>  <span class="k">"total"</span><span class="p">:</span> <span class="n">128</span>
+<span class="ln">7</span><span class="p">}</span></pre>
+            <div class="pane-hd" style="border-top:1px solid var(--line)">断言<span class="r"><span class="tag ok">3 通过</span></span></div>
+            <div style="padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--text-2)">
+              <div><svg class="ic sm" style="color:var(--success)"><use href="#i-check"/></svg> 状态码等于 200</div>
+              <div><svg class="ic sm" style="color:var(--success)"><use href="#i-check"/></svg> <span class="mono" style="font-size:11.5px">$.total</span> 大于 0</div>
+              <div><svg class="ic sm" style="color:var(--success)"><use href="#i-check"/></svg> 响应时间小于 500 ms</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="drawer" style="height:112px">
+          <div class="drawer-hd">集合运行 · 上次 11-30 16:12<span class="r"><span class="tag ok">18 通过</span><span class="tag err">2 失败</span><span>查看报告</span></span></div>
+          <div class="hrow"><span class="m get">GET</span><span>获取用户列表</span><span class="tag ok">200</span><span class="tm">86ms</span></div>
+          <div class="hrow"><span class="m post">POST</span><span>创建用户</span><span class="tag ok">201</span><span class="tm">132ms</span></div>
+          <div class="hrow"><span class="m get">GET</span><span>获取用户详情</span><span class="tag err">断言失败</span><span class="tm">$.data.id 期望 128，实际 127</span></div>
+        </div>
+      </main>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>环境 预发 · https://staging.portnest.dev</span>
+      <span class="r"><span>断言 3/3</span><span class="mono">86ms</span><span class="mono">1.24 KB</span><span>v0.7.0</span></span>
+    </div>
+  </div>
+</section>
+
+<!-- ============================ 04 设置（环境与变量） ============================ -->
+<section class="screen" data-screen="settings" hidden>
+  <div class="app">
+    <div class="titlebar">
+      <div class="brand"><i>PN</i>PortNest</div>
+      <div class="div"></div>
+      <div class="crumbs"><b>设置</b><span>/</span><span>环境与变量</span></div>
+      <div class="right"><div class="winbtn">─</div><div class="winbtn">▢</div><div class="winbtn">✕</div></div>
+    </div>
+    <div class="workarea">
+      <div class="settings">
+        <div class="settings-nav">
+          <div class="it"><svg class="ic"><use href="#i-gear"/></svg>通用</div>
+          <div class="it"><svg class="ic"><use href="#i-globe"/></svg>外观与主题</div>
+          <div class="it"><svg class="ic"><use href="#i-terminal"/></svg>SSH / 终端</div>
+          <div class="it"><svg class="ic"><use href="#i-db"/></svg>数据库</div>
+          <div class="it"><svg class="ic"><use href="#i-api"/></svg>接口调用</div>
+          <div class="it on" style="padding-left:26px">环境与变量</div>
+          <div class="it" style="padding-left:26px">集合运行</div>
+          <div class="it" style="padding-left:26px">安全与代理</div>
+          <div class="it"><svg class="ic"><use href="#i-ai"/></svg>AI 助手</div>
+          <div class="it"><svg class="ic"><use href="#i-clock"/></svg>快捷键</div>
+        </div>
+        <div class="settings-body">
+          <h2>环境与变量</h2>
+          <p class="lead">变量按「环境 → 集合 → 全局」的顺序解析，后者可被前者覆盖；标记为 secret 的值加密存放，导出时跳过。</p>
+
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+            <span class="chip on">本地</span><span class="chip">预发</span><span class="chip">生产</span>
+            <button class="btn sm"><svg class="ic sm"><use href="#i-plus"/></svg>新建环境</button>
+            <span class="hint" style="margin-left:auto">当前编辑：预发 · 5 个变量</span>
+          </div>
+
+          <div class="card">
+            <div class="card-hd" style="display:flex;align-items:center;gap:8px"><b style="flex:1">预发环境变量</b><span>2 个 secret</span></div>
+            <table class="tbl">
+              <tr><th style="width:190px">变量名</th><th>值</th><th style="width:120px">类型</th><th style="width:96px">来源</th><th style="width:60px"></th></tr>
+              <tr><td class="mono">baseUrl</td><td class="mono">https://staging.portnest.dev</td><td><span class="tag">文本</span></td><td>环境</td><td><svg class="ic sm" style="color:var(--text-3)"><use href="#i-more"/></svg></td></tr>
+              <tr><td class="mono">token</td><td class="mono"><span class="tag warn">•••••• 已加密</span></td><td><span class="tag warn">secret</span></td><td>环境</td><td><svg class="ic sm" style="color:var(--text-3)"><use href="#i-more"/></svg></td></tr>
+              <tr><td class="mono">pageSize</td><td class="mono">20</td><td><span class="tag">数字</span></td><td>集合</td><td><svg class="ic sm" style="color:var(--text-3)"><use href="#i-more"/></svg></td></tr>
+              <tr><td class="mono">userId</td><td class="mono">128</td><td><span class="tag">数字</span></td><td>集合</td><td><svg class="ic sm" style="color:var(--text-3)"><use href="#i-more"/></svg></td></tr>
+              <tr><td class="mono">tenantId</td><td class="mono"><span class="tag warn">•••••• 已加密</span></td><td><span class="tag warn">secret</span></td><td>全局</td><td><svg class="ic sm" style="color:var(--text-3)"><use href="#i-more"/></svg></td></tr>
+            </table>
+          </div>
+
+          <div class="cols2" style="margin-top:14px">
+            <div class="card">
+              <div class="card-hd"><b>集合运行</b><span>批量执行时的行为</span></div>
+              <div class="card-bd">
+                <div class="set-row"><div class="txt"><b>失败后继续</b><small>关闭则遇到失败立即停止</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>并发请求数</b><small>集合内请求的并发上限</small></div><div class="sel">4 ▾</div></div>
+                <div class="set-row"><div class="txt"><b>报告保留</b><small>仅保存在本机，可导出 HTML</small></div><div class="sel">最近 20 次 ▾</div></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-hd"><b>安全与代理</b><span>请求从 Rust 侧发出</span></div>
+              <div class="card-bd">
+                <div class="set-row"><div class="txt"><b>默认代理</b><small>可按环境覆盖</small></div><div class="sel">跟随系统 ▾</div></div>
+                <div class="set-row"><div class="txt"><b>校验 TLS 证书</b><small>生产环境建议保持开启</small></div><span class="sw on"></span></div>
+                <div class="set-row"><div class="txt"><b>导出时包含 secret</b><small>默认关闭，避免密钥外泄</small></div><span class="sw"></span></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="statusbar">
+      <span class="dot"></span><span>变量改动即时生效</span>
+      <span class="r"><span>加密：SQLite + OS 密钥环</span><span class="mono">v0.7.0</span></span>
+    </div>
+  </div>
+</section>
+
+</div><!-- /stage -->
+<p class="caption"><b>方案 C 要点：</b>把环境、变量、断言、集合运行放在第一层，请求本身同时是「可执行的文档」；入口是「新建标签页选模块」，新建走三步向导，工作区是三栏并带集合运行报告。适合团队里已经有接口规范、需要按环境验证的用户。</p>
+</div>
+
+<script data-src="mock.js">
+/* 设计稿交互：屏幕切换 / 明暗切换 / 自适应缩放。纯评审用，不属于产品代码。 */
+(() => {
+  const stage = document.querySelector(".stage");
+  const wrap = document.querySelector(".wrap");
+
+  const fit = () => {
+    if (!stage || !wrap) return;
+    const available = Math.max(760, window.innerWidth - 44);
+    const scale = Math.min(1, available / 1440);
+    stage.style.transform = `scale(${scale})`;
+    wrap.style.height = `${Math.round(860 * scale + 96)}px`;
+  };
+  window.addEventListener("resize", fit);
+  fit();
+
+  const buttons = [...document.querySelectorAll(".seg button[data-screen]")];
+  const screens = [...document.querySelectorAll(".screen")];
+
+  const activate = (name) => {
+    screens.forEach(el => { el.hidden = el.dataset.screen !== name; });
+    buttons.forEach(el => el.classList.toggle("on", el.dataset.screen === name));
+  };
+  buttons.forEach(btn => btn.addEventListener("click", () => activate(btn.dataset.screen)));
+  const requested = new URLSearchParams(location.search).get("screen");
+  const initial = screens.find(el => el.dataset.screen === requested)?.dataset.screen;
+  if (screens.length) activate(initial || screens[0].dataset.screen);
+
+  const themeParam = new URLSearchParams(location.search).get("theme");
+  if (themeParam === "dark") {
+    document.documentElement.dataset.theme = "dark";
+    document.querySelectorAll("[data-toggle-theme]").forEach(b => { b.textContent = "☾ 深色"; });
+  }
+
+  document.querySelectorAll("[data-toggle-theme]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const root = document.documentElement;
+      const next = root.dataset.theme === "dark" ? "light" : "dark";
+      root.dataset.theme = next;
+      btn.textContent = next === "dark" ? "☾ 深色" : "☀ 浅色";
+      fit();
+    });
+  });
+
+  window.addEventListener("keydown", event => {
+    if (event.target instanceof HTMLInputElement) return;
+    const index = Number(event.key);
+    if (index >= 1 && index <= buttons.length) buttons[index - 1].click();
+  });
+})();
+
+</script>
+</body>
+</html>

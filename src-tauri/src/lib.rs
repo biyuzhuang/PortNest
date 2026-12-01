@@ -310,6 +310,20 @@ pub fn run() {
             // Dashboard commands
             commands::dashboard::dashboard_collect,
             commands::dashboard::dashboard_cancel,
+            // API client commands (HTTP requests are sent from Rust, not the WebView)
+            commands::api_client::api_send_request,
+            commands::api_client::api_save_collection,
+            commands::api_client::api_list_collections,
+            commands::api_client::api_delete_collection,
+            commands::api_client::api_save_request,
+            commands::api_client::api_list_requests,
+            commands::api_client::api_delete_request,
+            commands::api_client::api_save_environment,
+            commands::api_client::api_list_environments,
+            commands::api_client::api_delete_environment,
+            commands::api_client::api_activate_environment,
+            commands::api_client::api_list_history,
+            commands::api_client::api_clear_history,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

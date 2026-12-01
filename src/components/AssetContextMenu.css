@@ -8,6 +8,9 @@
   position:fixed;
   z-index:1399;
   width:220px;
+  /* 视口装不下时由 javascript 限制 max-height：标题栏固定，条目区滚动 */
+  display:flex;
+  flex-direction:column;
   padding:0;
   border:1px solid var(--line);
   border-radius:7px;
@@ -59,7 +62,7 @@
   background:color-mix(in srgb, var(--text-1) 6%, transparent);
 }
 .hexhub-context-header-actions button:disabled { opacity:.33; }
-.hexhub-context-items { padding:5px; }
+.hexhub-context-items { padding:5px; min-height:0; overscroll-behavior:contain; }
 .hexhub-context-row { position:relative; }
 .hexhub-context-menu .hexhub-context-item {
   display:flex;

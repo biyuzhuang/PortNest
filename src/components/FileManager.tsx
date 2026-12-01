@@ -7,6 +7,7 @@ import { feedback } from "../stores/feedbackStore";
 import { sessionStore } from "../stores/sessionStore";
 import { pathLinkStore } from "../stores/pathLinkStore";
 import { defaultHomePath } from "../utils/shellCwd";
+import { positionMenuAtPointer } from "../utils/menuPlacement";
 import { Icon } from "./Icon";
 import "./FileManager.css";
 
@@ -269,9 +270,9 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     return homePath();
   };
 
-  const loadTransferHistory = async () => {
+  const loadTransferHistory = async (connectionId: string = props.connection.id) => {
     try {
-      const records = await api.listSftpTransfers(props.connection.id);
+      const records = await api.listSftpTransfers(connectionId);
       const mapped: Record<string, TransferProgress> = {};
       for (const record of records) {
         mapped[record.id] = {
@@ -285,6 +286,8 @@ export const FileManager: Component<FileManagerProps> = (props) => {
           persistent: true,
         };
       }
+      // 异步返回时可能已经切到别的会话，此时不要把旧连接记录写进当前面板
+      if (props.connection.id !== connectionId) return;
       setTransfers(previous => ({ ...mapped, ...Object.fromEntries(Object.entries(previous).filter(([, item]) => item.status === "running")) }));
     } catch (cause) {
       console.warn("[FileManager] 读取传输历史失败:", cause);
@@ -335,11 +338,18 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     }
   };
 
-  // SFTP 会话变更时（新连接/新标签）重置并加载对应初始路径
+  // SFTP 会话变更时（切换到另一个会话的通道/新连接）重置并加载对应初始路径。
+  // 传输记录按连接维度重新拉取，避免把上一个会话的记录混进当前面板。
   createEffect(on(() => props.sftpId, (sftpId) => {
     console.log("[FileManager] sftpId changed:", sftpId, "session:", props.sessionKey);
-    if (!sftpId) return;
     directoryCache.clear();
+    setTransfers({});
+    setPendingTransfers([]);
+    if (!sftpId) {
+      setFiles([]);
+      setError(null);
+      return;
+    }
     const start = computeInitialPath();
     setCurrentPath(start);
     setPathHistory([start]);
@@ -486,6 +496,19 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     setContextMenu({ x: e.clientX, y: e.clientY, file });
   };
 
+  // 菜单落点校正：贴近窗口右/下边缘时翻转到鼠标另一侧，
+  // 菜单高于视口时限制高度并出现滚动条。
+  createEffect(() => {
+    const menu = contextMenu();
+    if (!menu) return;
+    const place = () => {
+      if (!contextMenuRef) return false;
+      positionMenuAtPointer(contextMenuRef, menu.x, menu.y);
+      return true;
+    };
+    if (!place()) requestAnimationFrame(place);
+  });
+
   // 菜单只在文件管理界面内打开；菜单外的左键点击、Escape 或界面外的右键负责关闭。
   // 不使用全屏遮罩，避免在文件管理界面外右键时弹出本菜单或拦截其他区域的右键行为。
   createEffect(() => {
@@ -533,6 +556,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
       return;
     }
     const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const connectionId = props.connection.id;
     setPendingTransfers(prev => [...prev, { localId, direction: "download", fileName: file.name }]);
     setTransfers(prev => ({ ...prev, [localId]: { transferId: localId, direction: "download", fileName: file.name, transferred: 0, total: 0, status: "running" } }));
     try {
@@ -544,11 +568,11 @@ export const FileManager: Component<FileManagerProps> = (props) => {
         ? await api.sftpDownloadDirectory(id, file.path, localPath, transferOptions)
         : await api.sftpDownload(id, file.path, localPath, transferOptions);
       feedback.success(result.status === "skipped" ? `已跳过同名文件: ${file.name}` : `下载完成: ${result.actual_destination}`);
-      setError(null);
-      await loadTransferHistory();
+      if (getSftpId() === id) setError(null);
+      await loadTransferHistory(connectionId);
     } catch (e) {
       const message = String(e);
-      if (!message.includes("取消")) setError("下载失败: " + message);
+      if (!message.includes("取消") && getSftpId() === id) setError("下载失败: " + message);
     } finally {
       cleanupOptimisticRow(localId);
     }
@@ -568,9 +592,11 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     let completed = 0;
     let skipped = 0;
     let failed = 0;
+    const connectionId = props.connection.id;
+    const uploadPath = currentPath();
     await Promise.all(localPaths.map(async (localPath, index) => {
       const name = localPath.split(/[/\\]/).pop()!;
-      const remotePath = currentPath() === "/" ? "/" + name : currentPath() + "/" + name;
+      const remotePath = uploadPath === "/" ? "/" + name : uploadPath + "/" + name;
       const localId = `local-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`;
       setPendingTransfers(previous => [...previous, { localId, direction: "upload", fileName: name }]);
       setTransfers(previous => ({ ...previous, [localId]: { transferId: localId, direction: "upload", fileName: name, transferred: 0, total: 0, status: "running" } }));
@@ -584,13 +610,13 @@ export const FileManager: Component<FileManagerProps> = (props) => {
       } catch (cause) {
         failed += 1;
         const message = String(cause);
-        if (!message.includes("取消")) setError(`上传 ${name} 失败: ${message}`);
+        if (!message.includes("取消") && getSftpId() === id) setError(`上传 ${name} 失败: ${message}`);
       } finally {
         cleanupOptimisticRow(localId);
       }
     }));
-    await loadTransferHistory();
-    loadDirectory(currentPath());
+    await loadTransferHistory(connectionId);
+    if (getSftpId() === id) loadDirectory(currentPath());
     feedback.info(`批量上传完成：成功 ${completed}，跳过 ${skipped}，失败 ${failed}`);
     setContextMenu(null);
   };
@@ -604,6 +630,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     const name = localPath.split(/[/\\]/).filter(Boolean).pop() || "upload";
     const remotePath = currentPath() === "/" ? `/${name}` : `${currentPath()}/${name}`;
     const localId = `local-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const connectionId = props.connection.id;
     setPendingTransfers(previous => [...previous, { localId, direction: "upload", fileName: name }]);
     setTransfers(previous => ({ ...previous, [localId]: { transferId: localId, direction: "upload", fileName: name, transferred: 0, total: 0, status: "running" } }));
     try {
@@ -612,11 +639,11 @@ export const FileManager: Component<FileManagerProps> = (props) => {
         verify_checksum: verifyChecksum(),
       });
       feedback.success(result.status === "skipped" ? `已跳过同名目录: ${name}` : `目录上传完成: ${result.actual_destination}`);
-      await loadTransferHistory();
-      refreshDirectory();
+      await loadTransferHistory(connectionId);
+      if (getSftpId() === id) refreshDirectory();
     } catch (cause) {
       const message = String(cause);
-      if (!message.includes("取消")) setError("目录上传失败: " + message);
+      if (!message.includes("取消") && getSftpId() === id) setError("目录上传失败: " + message);
     } finally {
       cleanupOptimisticRow(localId);
     }

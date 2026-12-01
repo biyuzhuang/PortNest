@@ -7,6 +7,18 @@ const [filesStacked, setFilesStackedSignal] = createSignal(localStorage.getItem(
 export type AssetFilter = "all" | "terminal" | "database";
 const [assetFilter, setAssetFilter] = createSignal<AssetFilter>("all");
 const [assetTreeVisible, setAssetTreeVisible] = createSignal(true);
+
+/**
+ * 侧栏的模块：资产树（SSH / 数据库）或接口集合。
+ * 接口与终端、数据库同级，切换只换侧栏内容，主工作区仍然复用同一套标签栏。
+ */
+export type AssetModule = "assets" | "api";
+const readAssetModule = (): AssetModule => (localStorage.getItem("portnest-asset-module") === "api" ? "api" : "assets");
+const [assetModule, setAssetModuleSignal] = createSignal<AssetModule>(readAssetModule());
+const setAssetModule = (value: AssetModule) => {
+  localStorage.setItem("portnest-asset-module", value);
+  setAssetModuleSignal(value);
+};
 const [selectedAssetFolderId, setSelectedAssetFolderId] = createSignal<string | null>(null);
 
 const readFileViewOptions = (): Record<string, unknown> => {
@@ -76,6 +88,8 @@ export const uiStore = {
   },
   assetFilter,
   setAssetFilter,
+  assetModule,
+  setAssetModule,
   assetTreeVisible,
   setAssetTreeVisible,
   toggleAssetTree: () => setAssetTreeVisible(!assetTreeVisible()),

@@ -4,3 +4,6 @@ __pycache__/
 # local environment data). Keep the written decision records.
 verify/*
 !verify/*.md
+
+# 设计稿渲染核对截图同样只留本地（单文件 HTML 已内联样式，可自行重渲染）
+api-client/shots/

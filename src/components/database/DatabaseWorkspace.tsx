@@ -1,4 +1,4 @@
-import { Component, For, Show as SolidShow, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { Component, For, Show as SolidShow, createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { readFile } from "@tauri-apps/plugin-fs";
 import { readXlsx, rowsToCsv, writeXlsx, type SheetCell } from "../../utils/xlsx";
@@ -12,6 +12,7 @@ import {
 } from "../../utils/api";
 import { feedback } from "../../stores/feedbackStore";
 import { aiContextStore } from "../../stores/aiContextStore";
+import { applyMenuPlacement, placeMenuAtPointer } from "../../utils/menuPlacement";
 import { Icon } from "../Icon";
 import {
   databaseReadOnly,
@@ -1260,19 +1261,26 @@ const ContextMenu: Component<{ menu: ContextMenuState; databaseLabel: string; on
   let element: HTMLDivElement | undefined;
 
   // 先按光标位置渲染，再按实际尺寸校正一次：
-  // 右边放不下就翻到光标左侧，下面放不下就整体上移，保证整块菜单都在视口内。
-  onMount(() => {
-    const rect = element?.getBoundingClientRect();
-    if (!rect) return;
-    const margin = 8;
-    let left = props.menu.x;
-    let top = props.menu.y;
-    if (left + rect.width > window.innerWidth - margin) left = Math.max(margin, props.menu.x - rect.width);
-    if (top + rect.height > window.innerHeight - margin) top = Math.max(margin, window.innerHeight - rect.height - margin);
-    setPosition({ left, top });
+  // 右边放不下就翻到光标左侧，下面放不下就翻到光标上方；
+  // 菜单比视口还高时限制高度并出现滚动条。
+  const placeMenu = () => {
+    if (!element) return false;
+    const placement = placeMenuAtPointer(element, props.menu.x, props.menu.y);
+    applyMenuPlacement(element, placement);
+    setPosition({ left: placement.left, top: placement.top });
     // 二级菜单默认向右展开，右侧空间不足时改成向左
-    setFlipSubmenu(left + rect.width + 200 > window.innerWidth);
+    setFlipSubmenu(placement.left + element.offsetWidth + 200 > window.innerWidth);
+    return true;
+  };
+
+  onMount(() => {
+    if (!placeMenu()) requestAnimationFrame(placeMenu);
   });
+
+  // 菜单已打开时在另一处再次右键：目标变了需要重新落点
+  createEffect(on(() => [props.menu.kind, props.menu.x, props.menu.y, props.menu.database, props.menu.table] as const, () => {
+    if (!placeMenu()) requestAnimationFrame(placeMenu);
+  }, { defer: true }));
 
   // 左键点在菜单之外（任意区域，包括资产树、工具栏、标签栏之外的空白）都关闭；
   // 右键按下不处理——那是「换个目标重新开菜单」，交给 contextmenu 事件自己覆盖。
@@ -1296,12 +1304,24 @@ const ContextMenu: Component<{ menu: ContextMenuState; databaseLabel: string; on
     action();
   };
 
+  // 二级菜单默认贴着父项顶部向右展开；父项靠近窗口底部时改为向上展开，避免被裁掉。
+  const adjustSubmenu = (event: Event) => {
+    const row = (event.target as HTMLElement | null)?.closest<HTMLElement>(".db-context-sub");
+    if (!row) return;
+    const submenu = row.querySelector<HTMLElement>(":scope > .db-submenu");
+    if (!submenu) return;
+    const rect = row.getBoundingClientRect();
+    submenu.classList.toggle("is-up", rect.top + submenu.offsetHeight > window.innerHeight - 8);
+  };
+
   return (
     <div
       ref={element}
       class={`db-context ${flipSubmenu() ? "is-flip-submenu" : ""}`}
       style={{ left: `${position().left}px`, top: `${position().top}px` }}
       onClick={event => event.stopPropagation()}
+      onMouseOver={adjustSubmenu}
+      onFocusIn={adjustSubmenu}
       role="menu"
     >
       <Show when={props.menu.kind === "workspace"}>
