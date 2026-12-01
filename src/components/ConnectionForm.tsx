@@ -1,20 +1,32 @@
-import { Component, For, Index, Show, createSignal, onMount } from "solid-js";
+import { Component, For, Index, Show, createMemo, createSignal, onMount } from "solid-js";
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, isDatabaseProtocol, isPostgresCompatibleProtocol, type ConnectionConfig, type DbTestReport, type TunnelRule, type TunnelType } from "../utils/api";
 import { connectionStore } from "../stores/connectionStore";
+import { API_METHODS, type ApiMethod } from "../utils/apiClient";
 import { SshKeyPicker } from "./SshKeyPicker";
 import { TestReportPanel } from "./TestReportPanel";
 import { Icon } from "./Icon";
 import { ProtocolIcon } from "./ProtocolIcon";
 import { SelectMenu } from "./SelectMenu";
 
+/** 接口请求在共享创建窗口里的字段，直接交给应用层落地为请求标签 */
+export interface ApiRequestSeed {
+  name: string;
+  collectionId: string | null;
+  method: string;
+  url: string;
+}
+
 interface ConnectionFormProps {
   connection?: ConnectionConfig;
   protocols: Array<{ id: string; name: string }>;
   onSave: (config: ConnectionConfig, mode?: "save" | "save-connect") => Promise<void>;
+  onSaveApiRequest?: (seed: ApiRequestSeed, mode?: "save" | "save-connect") => Promise<void>;
   onCancel: () => void;
   defaultFolderId?: string;
   defaultProtocol?: string;
+  /** 从某个接口目录里新建请求时，默认选中该目录 */
+  defaultApiCollectionId?: string;
 }
 
 type TabType = "general" | "tunnel" | "proxy" | "advanced";
@@ -24,7 +36,7 @@ const ENCODINGS = ["UTF-8", "GBK", "GB2312", "GB18030", "Big5", "Shift-JIS", "EU
 const LOCAL_ENCODINGS = ["auto", ...ENCODINGS];
 const DEFAULT_DATABASE_PORT: Record<string, number> = { mysql: 3306, postgresql: 5432, highgo: 5432 };
 const databasePort = (protocol?: string) => DEFAULT_DATABASE_PORT[protocol || ""] || 22;
-const protocolLabel = (protocol: string) => protocol === "highgo" ? "HighGo 瀚高数据库" : protocol === "postgresql" ? "PostgreSQL" : protocol === "mysql" ? "MySQL" : protocol === "local" ? "本地终端" : "SSH";
+const protocolLabel = (protocol: string) => protocol === "highgo" ? "HighGo 瀚高数据库" : protocol === "postgresql" ? "PostgreSQL" : protocol === "mysql" ? "MySQL" : protocol === "local" ? "本地终端" : protocol === "api" ? "接口请求" : "SSH";
 
 export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   const [activeTab, setActiveTab] = createSignal<TabType>("general");
@@ -64,6 +76,35 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   const [folderId, setFolderId] = createSignal(props.connection?.folder_id || props.defaultFolderId || "");
   const [tunnelRules, setTunnelRules] = createSignal<TunnelRule[]>(props.connection?.tunnel_rules || []);
 
+  // 接口请求：与 SSH / 数据库共用本窗口，只是字段与落库路径不同
+  const [apiMethod, setApiMethod] = createSignal<ApiMethod>("GET");
+  const [apiUrl, setApiUrl] = createSignal("");
+  const [apiCollectionId, setApiCollectionId] = createSignal<string | null>(
+    props.defaultApiCollectionId ?? props.defaultFolderId ?? null,
+  );
+  // 接口请求和终端、数据库共用资产目录，这里直接列同一棵目录树
+  const apiCollectionOptions = createMemo(() => {
+    const rows: Array<{ value: string; label: string; description?: string }> = [];
+    const depthOf = (folderId: string): number => {
+      let depth = 0;
+      let current = connectionStore.state.folders.find(folder => folder.id === folderId);
+      const visited = new Set<string>();
+      while (current?.parentId && !visited.has(current.id)) {
+        visited.add(current.id);
+        depth += 1;
+        current = connectionStore.state.folders.find(folder => folder.id === current!.parentId);
+      }
+      return depth;
+    };
+    for (const folder of [...connectionStore.state.folders].sort((left, right) =>
+      left.sort_order - right.sort_order || left.name.localeCompare(right.name)
+    )) {
+      rows.push({ value: folder.id, label: `${"　".repeat(depthOf(folder.id))}${folder.name}` });
+    }
+    return rows;
+  });
+
+  const isApi = () => protocol() === "api";
   const isDatabase = () => isDatabaseProtocol(protocol());
   const [touched, setTouched] = createSignal<Set<string>>(new Set());
   const markTouched = (field: string) => setTouched(previous => {
@@ -75,24 +116,39 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   const fieldInvalid = (field: string, invalid: boolean) => touched().has(field) && invalid;
   const protocolDescription = (id: string) => id === "local"
     ? "本机终端"
-    : id === "mysql"
-      ? "关系型数据库"
-      : id === "postgresql"
+    : id === "api"
+      ? "HTTP / REST 请求"
+      : id === "mysql"
         ? "关系型数据库"
-        : id === "highgo"
-          ? "瀚高 PostgreSQL 兼容数据库"
-          : "远程终端与文件传输";
+        : id === "postgresql"
+          ? "关系型数据库"
+          : id === "highgo"
+            ? "瀚高 PostgreSQL 兼容数据库"
+            : "远程终端与文件传输";
+  // 后端协议列表没有接口：它是本地资产，复用同一个新建窗口的左侧导轨。
+  const protocolOptions = () => {
+    const list = props.protocols.filter(item => ["ssh", "local", "mysql", "postgresql", "highgo"].includes(item.id));
+    if (!list.some(item => item.id === "api")) list.push({ id: "api", name: "接口" });
+    return list;
+  };
+
   const modalTitle = () => props.connection?.id
     ? `编辑 ${protocolLabel(protocol())} 连接`
-    : `新建 ${protocolLabel(protocol())} 连接`;
-  const modalSubtitle = () => protocol() === "local"
-    ? "配置本机终端类型和工作目录"
-    : isDatabase()
-      ? "配置数据库地址、认证信息和 SSL 连接选项"
-      : "配置远程主机、身份认证、代理和隧道";
-  const validationHint = () => !name().trim()
-    ? "请填写连接名称"
-    : protocol() !== "local" && !host().trim()
+    : isApi()
+      ? "新建接口请求"
+      : `新建 ${protocolLabel(protocol())} 连接`;
+  const modalSubtitle = () => isApi()
+    ? "配置请求方法、地址与保存位置"
+    : protocol() === "local"
+      ? "配置本机终端类型和工作目录"
+      : isDatabase()
+        ? "配置数据库地址、认证信息和 SSL 连接选项"
+        : "配置远程主机、身份认证、代理和隧道";
+  const validationHint = () => isApi()
+    ? "请填写请求地址"
+    : !name().trim()
+      ? "请填写连接名称"
+      : protocol() !== "local" && !host().trim()
       ? "请填写主机地址"
       : isDatabase() && !username().trim()
         ? `请填写 ${protocolLabel(protocol())} 用户名`
@@ -105,6 +161,10 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
     setTouched(new Set<string>());
     setDbReport(null);
     setTestResult(null);
+    if (next === "api") {
+      setActiveTab("general");
+      return;
+    }
     if (next === "local") {
       if (activeTab() === "tunnel" || activeTab() === "proxy") setActiveTab("general");
       if (encoding() === "UTF-8") setEncoding("auto");
@@ -121,9 +181,11 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
     if (encoding() === "auto") setEncoding("UTF-8");
     setPort(22);
   };
-  const visibleTabs = (): Array<[TabType, string]> => protocol() === "local" || isDatabase()
-    ? [["general", "常规"], ["advanced", "高级"]]
-    : [["general", "常规"], ["tunnel", "隧道"], ["proxy", "代理"], ["advanced", "高级"]];
+  const visibleTabs = (): Array<[TabType, string]> => isApi()
+    ? [["general", "常规"]]
+    : protocol() === "local" || isDatabase()
+      ? [["general", "常规"], ["advanced", "高级"]]
+      : [["general", "常规"], ["tunnel", "隧道"], ["proxy", "代理"], ["advanced", "高级"]];
 
   onMount(() => {
     if (!keyId()) return;
@@ -134,6 +196,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   });
 
   const isValid = () => {
+    if (isApi()) return Boolean(apiUrl().trim());
     if (!name().trim()) return false;
     if (protocol() === "local") {
       return shellType() !== "custom" || customCommand().trim().length > 0;
@@ -270,7 +333,19 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   const submit = async (mode: "save" | "save-connect") => {
     if (!isValid() || saving()) return;
     setSaving(true); setSaveError(null);
-    try { await props.onSave(buildConfig(), mode); }
+    try {
+      if (isApi()) {
+        if (!props.onSaveApiRequest) throw new Error("接口保存回调未配置");
+        await props.onSaveApiRequest({
+          name: name().trim() || apiUrl().trim().replace(/^https?:\/\//, "").slice(0, 40),
+          collectionId: apiCollectionId(),
+          method: apiMethod(),
+          url: apiUrl().trim(),
+        }, mode);
+      } else {
+        await props.onSave(buildConfig(), mode);
+      }
+    }
     catch (error) { setSaveError(String(error)); }
     finally { setSaving(false); }
   };
@@ -301,7 +376,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
               <ProtocolIcon kind={protocol()} size={24} />
             </span>
             <div>
-              <span class="connect-modal-kicker">{props.connection?.id ? "连接设置" : "创建新资产"}</span>
+              <span class="connect-modal-kicker">{props.connection?.id ? "连接设置" : isApi() ? "创建新请求" : "创建新资产"}</span>
               <h2>{modalTitle()}</h2>
               <p>{modalSubtitle()}</p>
             </div>
@@ -319,7 +394,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                 <small>选择协议后配置对应参数</small>
               </div>
               <div class="connect-protocol-list">
-                <For each={props.protocols.filter(item => ["ssh", "local", "mysql", "postgresql", "highgo"].includes(item.id))}>{item => (
+                <For each={protocolOptions()}>{item => (
                   <button
                     type="button"
                     class={`connect-protocol-card ${protocol() === item.id ? "active" : ""}`}
@@ -338,7 +413,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
               </div>
               <div class="connect-rail-tip">
                 <Icon name="info" size={14} />
-                <span>保存后可从资产列表双击打开，也可以直接保存并连接。</span>
+                <span>{isApi() ? "保存后可随时在工作区打开，地址里的变量按当前环境解析。" : "保存后可从资产列表双击打开，也可以直接保存并连接。"}</span>
               </div>
             </aside>
             <main class="connect-form-main">
@@ -356,48 +431,92 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
               <div class="connect-form-scroll-content">
                 <section class="connect-form-section">
                   <header class="connect-form-section-head">
-                    <span class="connect-form-section-icon"><Icon name="edit" size={15} /></span>
-                    <div><h3>基本信息</h3><p>设置连接名称、所属环境和识别色</p></div>
+                    <span class="connect-form-section-icon"><Icon name={isApi() ? "globe" : "edit"} size={15} /></span>
+                    <div><h3>基本信息</h3><p>{isApi() ? "设置请求名称、保存位置和请求地址" : "设置连接名称、所属环境和识别色"}</p></div>
                   </header>
                   <div class="connect-form-grid">
-                    <label class={`ssh-field ${fieldInvalid("name", !name().trim()) ? "invalid" : ""}`}>
-                      <span>连接名称<span class="required-mark">*</span></span>
-                      <input autofocus value={name()} placeholder="例如：生产环境 Web 服务器" onInput={event => setName(event.currentTarget.value)} onBlur={() => markTouched("name")} />
-                      <small>请填写连接名称</small>
-                    </label>
-
-                    <label class="ssh-field">
-                      <span>所属环境</span>
-                      <SelectMenu
-                        value={folderId()}
-                        onChange={setFolderId}
-                        ariaLabel="所属环境"
-                        options={[{ value: "", label: "根目录", description: "不放入任何文件夹" }, ...connectionStore.state.folders.map(folder => ({ value: folder.id, label: folder.name }))]}
+                    <label class={`ssh-field ${fieldInvalid("name", !isApi() && !name().trim()) ? "invalid" : ""}`}>
+                      <span>{isApi() ? "请求名称" : "连接名称"}{!isApi() && <span class="required-mark">*</span>}</span>
+                      <input
+                        autofocus
+                        value={name()}
+                        placeholder={isApi() ? "例如：获取用户列表（留空则按地址命名）" : "例如：生产环境 Web 服务器"}
+                        onInput={event => setName(event.currentTarget.value)}
+                        onBlur={() => markTouched("name")}
                       />
+                      <small>{isApi() ? "留空时按请求地址自动命名" : "请填写连接名称"}</small>
                     </label>
 
-                    <div class="ssh-field ssh-color-field">
-                      <label>颜色标签</label>
-                      <div class="ssh-color-palette">
-                        <For each={COLORS}>{item => (
-                          <button
-                            type="button"
-                            aria-label={`选择颜色 ${item}`}
-                            class={color() === item ? "active" : ""}
-                            style={{ background: item }}
-                            onClick={() => setColor(item)}
-                          />
-                        )}</For>
-                        <button type="button" class="ssh-color-clear" aria-label="清除颜色标签" title="清除颜色标签" onClick={() => setColor("")}>
-                          <Icon name="close" size={14} />
-                        </button>
+                    <Show when={isApi()} fallback={
+                      <label class="ssh-field">
+                        <span>所属环境</span>
+                        <SelectMenu
+                          value={folderId()}
+                          onChange={setFolderId}
+                          ariaLabel="所属环境"
+                          options={[{ value: "", label: "根目录", description: "不放入任何文件夹" }, ...connectionStore.state.folders.map(folder => ({ value: folder.id, label: folder.name }))]}
+                        />
+                      </label>
+                    }>
+                      <label class="ssh-field">
+                        <span>保存到</span>
+                        <SelectMenu
+                          value={apiCollectionId() ?? ""}
+                          onChange={value => setApiCollectionId(value || null)}
+                          ariaLabel="保存到目录"
+                          options={[{ value: "", label: "根目录", description: "不放入任何目录" }, ...apiCollectionOptions()]}
+                        />
+                      </label>
+                    </Show>
+
+                    <Show when={!isApi()}>
+                      <div class="ssh-field ssh-color-field">
+                        <label>颜色标签</label>
+                        <div class="ssh-color-palette">
+                          <For each={COLORS}>{item => (
+                            <button
+                              type="button"
+                              aria-label={`选择颜色 ${item}`}
+                              class={color() === item ? "active" : ""}
+                              style={{ background: item }}
+                              onClick={() => setColor(item)}
+                            />
+                          )}</For>
+                          <button type="button" class="ssh-color-clear" aria-label="清除颜色标签" title="清除颜色标签" onClick={() => setColor("")}>
+                            <Icon name="close" size={14} />
+                          </button>
+                        </div>
                       </div>
-                    </div>
 
-                    <label class="ssh-field connect-field-full">
-                      <span>备注</span>
-                      <textarea class="connect-remark-input" value={remark()} placeholder="记录这台主机的用途、负责人或其他说明" onInput={event => setRemark(event.currentTarget.value)} />
-                    </label>
+                      <label class="ssh-field connect-field-full">
+                        <span>备注</span>
+                        <textarea class="connect-remark-input" value={remark()} placeholder="记录这台主机的用途、负责人或其他说明" onInput={event => setRemark(event.currentTarget.value)} />
+                      </label>
+                    </Show>
+
+                    <Show when={isApi()}>
+                      <label class="ssh-field">
+                        <span>请求方法</span>
+                        <SelectMenu
+                          value={apiMethod()}
+                          onChange={value => setApiMethod(value as ApiMethod)}
+                          ariaLabel="请求方法"
+                          options={API_METHODS.map(method => ({ value: method, label: method }))}
+                        />
+                      </label>
+                      <label class={`ssh-field connect-field-full ${fieldInvalid("apiUrl", !apiUrl().trim()) ? "invalid" : ""}`}>
+                        <span>请求地址<span class="required-mark">*</span></span>
+                        <input
+                          class="field-flush"
+                          value={apiUrl()}
+                          placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/users"
+                          spellcheck={false}
+                          onInput={event => setApiUrl(event.currentTarget.value)}
+                          onBlur={() => markTouched("apiUrl")}
+                        />
+                        <small>请填写请求地址；支持用 {"{{变量}}"} 引用当前环境的变量</small>
+                      </label>
+                    </Show>
                   </div>
                 </section>
 
@@ -447,7 +566,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                   </section>
                 </Show>
 
-                <Show when={protocol() !== "local"}>
+                <Show when={!isApi() && protocol() !== "local"}>
                   <section class="connect-form-section">
                     <header class="connect-form-section-head">
                       <span class="connect-form-section-icon connection"><Icon name="terminal" size={15} /></span>
@@ -684,15 +803,20 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
 
           <footer class="connect-modal-footer">
             <div class="connect-modal-feedback">
-              <button type="button" class="connect-test-button" disabled={!isValid() || testing() || saving()} onClick={handleTest}>
-                <Icon name={testing() ? "refresh" : "play"} size={14} class={testing() ? "spin" : ""} />
-                {testing() ? "正在测试…" : proxyType() ? "测试代理链路" : "测试连接"}
-              </button>
-              <Show when={testResult()}>
-                <div class={`connect-status-pill ${testResult()!.startsWith("success:") ? "success" : "error"}`}>
-                  <Icon name={testResult()!.startsWith("success:") ? "check" : "info"} size={13} />
-                  <span>{testResult()!.replace(/^(success|error):/, "")}</span>
-                </div>
+              <Show when={!isApi()}>
+                <button type="button" class="connect-test-button" disabled={!isValid() || testing() || saving()} onClick={handleTest}>
+                  <Icon name={testing() ? "refresh" : "play"} size={14} class={testing() ? "spin" : ""} />
+                  {testing() ? "正在测试…" : proxyType() ? "测试代理链路" : "测试连接"}
+                </button>
+                <Show when={testResult()}>
+                  <div class={`connect-status-pill ${testResult()!.startsWith("success:") ? "success" : "error"}`}>
+                    <Icon name={testResult()!.startsWith("success:") ? "check" : "info"} size={13} />
+                    <span>{testResult()!.replace(/^(success|error):/, "")}</span>
+                  </div>
+                </Show>
+              </Show>
+              <Show when={isApi()}>
+                <div class="connect-status-pill success"><Icon name="info" size={13} /><span>请求保存在本机，不经过云端</span></div>
               </Show>
               <Show when={saveError()}>
                 <div class="connect-status-pill error"><Icon name="info" size={13} /><span>保存失败：{saveError()}</span></div>
@@ -704,7 +828,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
             <div class="connect-modal-actions">
               <button type="button" class="connect-cancel-button" onClick={props.onCancel}>取消</button>
               <button type="submit" class="connect-save-button secondary" disabled={!isValid() || saving()}>{saving() ? "保存中…" : "保存"}</button>
-              <button type="button" class="connect-save-button primary" disabled={!isValid() || saving()} onClick={() => void submit("save-connect")}>{saving() ? "处理中…" : "保存并连接"}</button>
+              <button type="button" class="connect-save-button primary" disabled={!isValid() || saving()} onClick={() => void submit("save-connect")}>{saving() ? "处理中…" : isApi() ? "保存并打开" : "保存并连接"}</button>
             </div>
           </footer>
         </form>

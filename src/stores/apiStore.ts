@@ -62,6 +62,51 @@ const [loaded, setLoaded] = createSignal(false);
 const [loading, setLoading] = createSignal(false);
 const [draft, setDraftSignal] = createSignal<ApiTab | null>(null);
 
+/**
+ * 设置窗口与主窗口是两个独立 WebView，环境/变量必须跨窗口同步，
+ * 否则在设置页改完回到主界面仍然是「未选择环境」。
+ * 这里只用事件通知对端重新读库，不搬运数据，避免两边状态打架。
+ */
+const API_ENV_SYNC_CHANNEL = "portnest-api-environment-changed";
+const envSyncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel(API_ENV_SYNC_CHANNEL) : null;
+const isTauriWindow = () =>
+  typeof window !== "undefined" && Boolean((window as unknown as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__);
+
+let pendingEnvReload = false;
+const reloadEnvironments = () => {
+  if (loading()) {
+    pendingEnvReload = true;
+    return;
+  }
+  void load(true).catch(() => undefined);
+};
+
+if (typeof window !== "undefined") {
+  window.addEventListener(API_ENV_SYNC_CHANNEL, reloadEnvironments);
+  if (envSyncChannel) envSyncChannel.onmessage = reloadEnvironments;
+  // 兜底：跨窗口事件偶尔丢一条时，切回主窗口再读一次库
+  window.addEventListener("focus", reloadEnvironments);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") reloadEnvironments();
+  });
+  if (isTauriWindow()) {
+    void import("@tauri-apps/api/event")
+      .then(({ listen }) => listen(API_ENV_SYNC_CHANNEL, reloadEnvironments))
+      .catch(() => undefined);
+  }
+}
+
+/** 环境变更后通知其它窗口（设置页 ↔ 主界面）重新读取 */
+const notifyEnvironmentChanged = () => {
+  window.dispatchEvent(new Event(API_ENV_SYNC_CHANNEL));
+  envSyncChannel?.postMessage("changed");
+  if (isTauriWindow()) {
+    void import("@tauri-apps/api/event")
+      .then(({ emit }) => emit(API_ENV_SYNC_CHANNEL, "changed"))
+      .catch(() => undefined);
+  }
+};
+
 /** 新建请求弹窗：null 关闭；mode 区分「手动填写」与「粘贴 cURL」 */
 export interface ApiNewRequestDialog {
   collectionId: string | null;
@@ -149,6 +194,10 @@ const load = async (force = false) => {
     setLoaded(true);
   } finally {
     setLoading(false);
+    if (pendingEnvReload) {
+      pendingEnvReload = false;
+      void load(true).catch(() => undefined);
+    }
   }
 };
 
@@ -324,7 +373,7 @@ const renameCollection = async (id: string, name: string) => {
 
 const deleteCollection = async (id: string) => {
   await apiClientApi.deleteCollection(id);
-  // 后端把子集合上移、集合内请求移到「未分类」，这里重新拉一次保持一致
+  // 后端把子目录上移、目录内请求移到根目录，这里重新拉一次保持一致
   const [nextCollections, nextRequests] = await Promise.all([
     apiClientApi.listCollections(),
     apiClientApi.listRequests(),
@@ -392,17 +441,20 @@ const saveEnvironment = async (input: { id?: string; name: string; variables: Ap
     next[index] = record;
     return next;
   });
+  notifyEnvironmentChanged();
   return record;
 };
 
 const deleteEnvironment = async (id: string) => {
   await apiClientApi.deleteEnvironment(id);
   setEnvironments(previous => previous.filter(item => item.id !== id));
+  notifyEnvironmentChanged();
 };
 
 const activateEnvironment = async (id: string | null) => {
   await apiClientApi.activateEnvironment(id);
   setEnvironments(previous => previous.map(item => ({ ...item, active: item.id === id })));
+  notifyEnvironmentChanged();
 };
 
 const clearHistory = async () => {

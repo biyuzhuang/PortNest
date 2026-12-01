@@ -65,7 +65,12 @@ export const AssetContextMenu: Component<AssetContextMenuProps> = (props) => {
   }, { defer: true }));
 
   const runAction = (item: AssetMenuAction) => {
-    if (item.disabled || item.children?.length) return;
+    if (item.disabled) return;
+    // 二级菜单既支持悬停展开，也支持点击保持展开；点击父项不再是无响应
+    if (item.children?.length) {
+      setOpenSubmenu(item);
+      return;
+    }
     item.onSelect?.();
     props.onClose();
   };
@@ -89,7 +94,7 @@ export const AssetContextMenu: Component<AssetContextMenuProps> = (props) => {
         <Show when={item.separatorBefore}><div class="hexhub-context-separator" /></Show>
         <div
           class={`hexhub-context-row ${item.children?.length ? "has-submenu" : ""}`}
-          onMouseEnter={event => prepareSubmenu(event, item)}
+          onPointerEnter={event => prepareSubmenu(event, item)}
           onMouseLeave={() => { if (item.children?.length) setOpenSubmenu(null); }}
         >
           <button

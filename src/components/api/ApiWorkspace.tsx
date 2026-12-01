@@ -1,10 +1,12 @@
-import { Component, For, Show, createSignal } from "solid-js";
+import { Component, For, Index, Show, createSignal, onMount } from "solid-js";
 import { Icon } from "../Icon";
+import { AssetContextMenu, type AssetMenuAction } from "../AssetContextMenu";
 import { ApiKvEditor } from "./ApiKvEditor";
 import { ApiResponse } from "./ApiResponse";
 import { apiStore, type ApiRequestSection, type ApiTab } from "../../stores/apiStore";
-import { API_METHODS, type ApiAssertion, type ApiAssertionSource, type ApiAuthKind, type ApiKv, type ApiMethod } from "../../utils/apiClient";
+import { API_METHODS, type ApiAssertion, type ApiAssertionSource, type ApiAuthKind, type ApiHistoryRecord, type ApiKv, type ApiMethod } from "../../utils/apiClient";
 import { feedback } from "../../stores/feedbackStore";
+import { openSettingsWindow } from "../../utils/settingsWindow";
 
 interface Props {
   tabId: string;
@@ -54,7 +56,66 @@ export const ApiWorkspace: Component<Props> = (props) => {
 
   const [methodOpen, setMethodOpen] = createSignal(false);
   const [ratio, setRatio] = createSignal(0.42);
+  const [envMenu, setEnvMenu] = createSignal<{ x: number; y: number } | null>(null);
+  const [historyOpen, setHistoryOpen] = createSignal(false);
   let rootRef: HTMLDivElement | undefined;
+
+  onMount(() => {
+    void apiStore.loadHistory().catch(() => undefined);
+  });
+
+  const openHistory = (record: ApiHistoryRecord) => {
+    let headers: Array<{ key: string; value: string }> = [];
+    try {
+      headers = JSON.parse(record.response_headers || "[]");
+    } catch {
+      headers = [];
+    }
+    const draft = apiStore.openDraft({ name: record.name || record.url, method: record.method, url: record.url });
+    apiStore.patchTab(draft.id, {
+      responseOpen: true,
+      response: {
+        history_id: record.id,
+        status: record.status ?? null,
+        status_text: "",
+        headers,
+        body: record.response_body,
+        size: record.size,
+        duration_ms: record.duration_ms,
+        resolved_url: record.url,
+        request_method: record.method,
+        resolved_headers: [],
+        error: record.error ?? null,
+        truncated: false,
+        assertions: [],
+      },
+    });
+    setHistoryOpen(false);
+  };
+
+  const envMenuItems = (): AssetMenuAction[] => [
+    ...apiStore.environments().map(environment => ({
+      label: environment.name,
+      icon: "globe" as const,
+      current: environment.active,
+      onSelect: () => {
+        void apiStore.activateEnvironment(environment.id).then(() => feedback.success(`已切换到「${environment.name}」`));
+      },
+    })),
+    {
+      label: "不使用环境",
+      icon: "close" as const,
+      current: !apiStore.activeEnvironment(),
+      separatorBefore: apiStore.environments().length > 0,
+      onSelect: () => void apiStore.activateEnvironment(null),
+    },
+    {
+      label: "编辑环境与变量…",
+      icon: "settings" as const,
+      separatorBefore: true,
+      onSelect: () => void openSettingsWindow("api"),
+    },
+  ];
 
   const counts = () => ({
     params: tab().params.length,
@@ -84,7 +145,7 @@ export const ApiWorkspace: Component<Props> = (props) => {
   const save = async () => {
     try {
       await apiStore.saveTab(tab().id);
-      feedback.success(tab().requestId ? "请求已更新" : "请求已保存到集合");
+      feedback.success(tab().requestId ? "请求已更新" : "请求已保存到目录");
     } catch (error) {
       feedback.error("保存失败：" + String(error instanceof Error ? error.message : error));
     }
@@ -146,56 +207,65 @@ export const ApiWorkspace: Component<Props> = (props) => {
           void send();
         }
       }}
+      onClick={event => {
+        const target = event.target as HTMLElement | null;
+        if (!target?.closest(".api-history-pop") && !target?.closest(".api-workspace-tools")) {
+          setHistoryOpen(false);
+        }
+      }}
     >
       <div class="api-reqbar">
-        <div style={{ position: "relative" }}>
-          <button class="api-method-btn" aria-haspopup="listbox" aria-expanded={methodOpen()} onClick={() => setMethodOpen(value => !value)}>
-            <span class={methodClass(tab().method)}>{tab().method}</span>
-            <Icon name="chevronDown" size={12} />
-          </button>
-          <Show when={methodOpen()}>
-            <div class="api-seg" style={{ position: "absolute", top: "34px", left: 0, "z-index": 40, display: "grid", width: "132px", background: "var(--surface-raised, var(--surface-base))", border: "1px solid var(--line)", "box-shadow": "var(--ui-menu-shadow, 0 8px 24px rgba(0,0,0,.16))" }} role="listbox">
-              <For each={API_METHODS}>
-                {method => (
-                  <button
-                    class={tab().method === method ? "is-on" : ""}
-                    style={{ height: "26px", "justify-content": "flex-start", "text-align": "left" }}
-                    role="option"
-                    aria-selected={tab().method === method}
-                    onClick={() => switchMethod(method)}
-                  >
-                    <span class={methodClass(method)}>{method}</span>
-                  </button>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
+        <div class="api-url-combo">
+          <div class="api-method-slot">
+            <button class="api-method-btn" aria-haspopup="listbox" aria-expanded={methodOpen()} onClick={() => setMethodOpen(value => !value)}>
+              <span class={methodClass(tab().method)}>{tab().method}</span>
+              <Icon name="chevronDown" size={12} />
+            </button>
+            <Show when={methodOpen()}>
+              <div class="api-seg api-method-list" role="listbox">
+                <For each={API_METHODS}>
+                  {method => (
+                    <button
+                      class={tab().method === method ? "is-on" : ""}
+                      style={{ height: "26px", "justify-content": "flex-start", "text-align": "left" }}
+                      role="option"
+                      aria-selected={tab().method === method}
+                      onClick={() => switchMethod(method)}
+                    >
+                      <span class={methodClass(method)}>{method}</span>
+                    </button>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </div>
 
-        <div class="api-url-wrap">
-          <input
-            value={tab().url}
-            placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/v1/users"
-            spellcheck={false}
-            aria-label="请求地址"
-            onInput={event => patch({ url: event.currentTarget.value })}
-            onFocus={() => setMethodOpen(false)}
-          />
-          <Show when={missingVars().length > 0}>
-            <span class="api-url-hint is-warn" title={`未定义的变量：${missingVars().join("、")}`}>
-              未定义 {missingVars().join("、")}
-            </span>
-          </Show>
-          <Show when={missingVars().length === 0 && resolvedPreview() !== tab().url}>
-            <span class="api-url-hint" title={resolvedPreview()}>
-              已解析变量
-            </span>
-          </Show>
+          <div class="api-url-wrap">
+            <input
+              class="field-flush"
+              value={tab().url}
+              placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/v1/users"
+              spellcheck={false}
+              aria-label="请求地址"
+              onInput={event => patch({ url: event.currentTarget.value })}
+              onFocus={() => setMethodOpen(false)}
+            />
+            <Show when={missingVars().length > 0}>
+              <span class="api-url-hint is-warn" title={`未定义的变量：${missingVars().join("、")}`}>
+                未定义 {missingVars().join("、")}
+              </span>
+            </Show>
+            <Show when={missingVars().length === 0 && resolvedPreview() !== tab().url}>
+              <span class="api-url-hint" title={resolvedPreview()}>
+                已解析变量
+              </span>
+            </Show>
+          </div>
         </div>
 
         <button
           class={`api-badge-btn ${tab().dirty ? "is-dirty" : ""}`}
-          title={tab().requestId ? "保存到集合（Ctrl+S）" : "保存为新请求"}
+          title={tab().requestId ? "保存到目录（Ctrl+S）" : "保存为新请求"}
           onClick={() => void save()}
         >
           <Icon name="save" size={13} />
@@ -205,7 +275,81 @@ export const ApiWorkspace: Component<Props> = (props) => {
           <Icon name="send" size={13} />
           {tab().sending ? "发送中" : "发送"}
         </button>
+
+        <div class="api-workspace-tools">
+          <button
+            class="api-badge-btn api-env-btn"
+            title="切换环境"
+            onClick={event => {
+              const rect = event.currentTarget.getBoundingClientRect();
+              setEnvMenu({ x: rect.left, y: rect.bottom + 4 });
+            }}
+          >
+            <span class={`api-dot ${apiStore.activeEnvironment() ? "is-on" : ""}`} />
+            {apiStore.activeEnvironment()?.name ?? "未选择环境"}
+            <Icon name="chevronDown" size={11} />
+          </button>
+          <button
+            class={`api-badge-btn ${historyOpen() ? "is-active" : ""}`}
+            title="发送历史"
+            onClick={() => setHistoryOpen(value => !value)}
+          >
+            <Icon name="clock" size={13} />
+            历史
+          </button>
+        </div>
       </div>
+
+      <Show when={historyOpen()}>
+        <div class="api-history-pop" onMouseDown={event => event.stopPropagation()}>
+          <header>
+            <strong>发送历史</strong>
+            <span class="api-history-pop-actions">
+              <button title="刷新" aria-label="刷新" onClick={() => void apiStore.loadHistory()}>
+                <Icon name="refresh" size={12} />
+              </button>
+              <button
+                title="清空历史"
+                aria-label="清空历史"
+                onClick={() => void apiStore.clearHistory().then(() => feedback.success("历史已清空"))}
+              >
+                <Icon name="trash" size={12} />
+              </button>
+              <button title="关闭" aria-label="关闭" onClick={() => setHistoryOpen(false)}>
+                <Icon name="close" size={12} />
+              </button>
+            </span>
+          </header>
+          <div class="api-history-pop-list">
+            <Show
+              when={apiStore.history().length > 0}
+              fallback={<div class="api-history-pop-empty">还没有发送记录</div>}
+            >
+              <For each={apiStore.history().slice(0, 40)}>
+                {record => (
+                  <button class="api-history-row" onClick={() => openHistory(record)} title={`${record.method} ${record.url}`}>
+                    <span class={`api-m ${record.method.toLowerCase()}`}>{record.method.slice(0, 4)}</span>
+                    <span class="api-url-mini">{record.url.replace(/^https?:\/\//, "")}</span>
+                    <span class={`api-status-mini ${record.error ? "bad" : (record.status ?? 0) < 400 ? "ok" : "warn"}`}>
+                      {record.error ? "ERR" : record.status ?? "—"}
+                    </span>
+                  </button>
+                )}
+              </For>
+            </Show>
+          </div>
+        </div>
+      </Show>
+
+      <Show when={envMenu()}>
+        <AssetContextMenu
+          x={envMenu()!.x}
+          y={envMenu()!.y}
+          title="切换环境"
+          items={envMenuItems()}
+          onClose={() => setEnvMenu(null)}
+        />
+      </Show>
 
       <div class="api-sections">
         <For each={sections}>
@@ -395,20 +539,20 @@ export const ApiWorkspace: Component<Props> = (props) => {
             <div class="api-assert-row" style={{ color: "var(--text-3)", "font-size": "10.5px", "font-weight": 600 }}>
               <span>来源</span><span>比较</span><span>期望值</span><span>字段路径</span><span />
             </div>
-            <For each={tab().assertions}>
+            <Index each={tab().assertions}>
               {(assertion, index) => (
                 <div class="api-assert-row">
                   <select
                     class="api-select"
-                    value={assertion.source}
-                    onChange={event => updateAssertion(index(), { source: event.currentTarget.value as ApiAssertionSource })}
+                    value={assertion().source}
+                    onChange={event => updateAssertion(index, { source: event.currentTarget.value as ApiAssertionSource })}
                   >
                     <For each={assertionSources}>{source => <option value={source.value}>{source.label}</option>}</For>
                   </select>
                   <select
                     class="api-select"
-                    value={assertion.op}
-                    onChange={event => updateAssertion(index(), { op: event.currentTarget.value as ApiAssertion["op"] })}
+                    value={assertion().op}
+                    onChange={event => updateAssertion(index, { op: event.currentTarget.value as ApiAssertion["op"] })}
                   >
                     <option value="eq">等于</option>
                     <option value="ne">不等于</option>
@@ -419,28 +563,28 @@ export const ApiWorkspace: Component<Props> = (props) => {
                   </select>
                   <input
                     class="api-input mono"
-                    value={assertion.value}
-                    placeholder={assertion.source === "status" ? "200" : assertion.source === "duration" ? "500" : "期望值"}
-                    onInput={event => updateAssertion(index(), { value: event.currentTarget.value })}
+                    value={assertion().value}
+                    placeholder={assertion().source === "status" ? "200" : assertion().source === "duration" ? "500" : "期望值"}
+                    onInput={event => updateAssertion(index, { value: event.currentTarget.value })}
                   />
                   <input
                     class="api-input mono"
-                    value={assertion.path}
-                    placeholder={assertion.source === "body" ? "data.0.id" : "—"}
-                    disabled={assertion.source !== "body"}
-                    onInput={event => updateAssertion(index(), { path: event.currentTarget.value })}
+                    value={assertion().path}
+                    placeholder={assertion().source === "body" ? "data.0.id" : "—"}
+                    disabled={assertion().source !== "body"}
+                    onInput={event => updateAssertion(index, { path: event.currentTarget.value })}
                   />
                   <button
                     class="api-kv-del"
                     style={{ opacity: 1 }}
                     aria-label="删除断言"
-                    onClick={() => patch({ assertions: tab().assertions.filter((_, position) => position !== index()) })}
+                    onClick={() => patch({ assertions: tab().assertions.filter((_, position) => position !== index) })}
                   >
                     <Icon name="close" size={12} />
                   </button>
                 </div>
               )}
-            </For>
+            </Index>
             <button
               class="api-kv-add"
               style={{ "border-bottom": 0, "margin-top": "6px" }}

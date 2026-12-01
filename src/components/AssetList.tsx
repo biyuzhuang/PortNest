@@ -6,9 +6,11 @@ import {
   sortAssetsByTreeOrder,
 } from "../stores/connectionStore";
 import { api, type ConnectionRecord } from "../utils/api";
-import { matchesAssetFilter, uiStore } from "../stores/uiStore";
+import { includesApiAssets, matchesAssetFilter, uiStore } from "../stores/uiStore";
+import { apiStore } from "../stores/apiStore";
 import { feedback } from "../stores/feedbackStore";
 import { ProtocolIcon } from "./ProtocolIcon";
+import type { ApiRequestRecord } from "../utils/apiClient";
 import { Icon } from "./Icon";
 import { ColorIcon } from "./ColorIcon";
 import { AssetContextMenu, type AssetMenuAction, type AssetMenuHeaderAction } from "./AssetContextMenu";
@@ -22,6 +24,7 @@ interface AssetListProps {
   onNewConnection: (folderId?: string, protocol?: string) => void;
   onNewFolder: () => void;
   onOpenTransfer?: () => void;
+  onOpenApiRequest?: (request: ApiRequestRecord) => void;
 }
 
 const PING_VISIBILITY_KEY = "portnest-asset-ping-visible";
@@ -53,10 +56,21 @@ export const AssetList: Component<AssetListProps> = (props) => {
     y: number;
     connection: ConnectionRecord;
   } | null>(null);
+  const [apiMenu, setApiMenu] = createSignal<{
+    x: number;
+    y: number;
+    request: ApiRequestRecord;
+  } | null>(null);
 
   const currentFolder = createMemo(() =>
     connectionStore.state.folders.find(folder => folder.id === folderId())
   );
+
+  // 从接口模块切回终端 / 数据库时，选中的目录可能是接口目录，回到根目录
+  createEffect(() => {
+    const selected = folderId();
+    if (selected && !connectionStore.state.loading && !currentFolder()) setFolderId(null);
+  });
 
   const trail = createMemo(() => folderTrail(connectionStore.state.folders, folderId()));
   let breadcrumbRef: HTMLDivElement | undefined;
@@ -102,18 +116,47 @@ export const AssetList: Component<AssetListProps> = (props) => {
     }));
   });
 
+  const apiRequestFolder = (record: ApiRequestRecord) =>
+    record.collection_id && connectionStore.state.folders.some(folder => folder.id === record.collection_id)
+      ? record.collection_id
+      : null;
+
+  const visibleApiRequests = createMemo(() => {
+    if (!includesApiAssets()) return [];
+    const keyword = query().trim().toLowerCase();
+    const list = [...apiStore.requests()].sort((left, right) =>
+      left.sort_order - right.sort_order || left.name.localeCompare(right.name)
+    );
+    if (keyword) {
+      return list.filter(item =>
+        item.name.toLowerCase().includes(keyword)
+        || item.url.toLowerCase().includes(keyword)
+        || item.method.toLowerCase().includes(keyword)
+      );
+    }
+    return list.filter(item => apiRequestFolder(item) === folderId());
+  });
+
+  const countApiInFolder = (targetFolderId: string): number => {
+    const direct = apiStore.requests().filter(item => apiRequestFolder(item) === targetFolderId).length;
+    return connectionStore.state.folders
+      .filter(folder => folder.parentId === targetFolderId)
+      .reduce((total, folder) => total + countApiInFolder(folder.id), direct);
+  };
+
   const folderConnectionCount = (targetFolderId: string) =>
     countFolderConnections(
       targetFolderId,
       connectionStore.state.connections,
       connectionStore.state.folders,
       connection => matchesAssetFilter(connection.protocol),
-    );
+    ) + (includesApiAssets() ? countApiInFolder(targetFolderId) : 0);
 
   const filterTitle = createMemo(() => ({
     all: "资产列表",
     terminal: "终端资产",
     database: "数据库资产",
+    api: "接口请求",
   })[uiStore.assetFilter()]);
 
   createEffect(() => {
@@ -128,17 +171,20 @@ export const AssetList: Component<AssetListProps> = (props) => {
     return visibleConnections().filter(connection => ids.has(connection.id));
   });
 
-  const selectConnection = (event: MouseEvent, connection: ConnectionRecord) => {
-    const connections = visibleConnections();
-    const id = connection.id;
+  const selectedApiCount = createMemo(() => {
+    const ids = selectedIds();
+    return visibleApiRequests().filter(item => ids.has(item.id)).length;
+  });
+
+  const selectAsset = (event: MouseEvent, id: string, entries: Array<{ id: string }>) => {
     if (event.shiftKey && selectionAnchorId()) {
-      const anchorIndex = connections.findIndex(item => item.id === selectionAnchorId());
-      const currentIndex = connections.findIndex(item => item.id === id);
+      const anchorIndex = entries.findIndex(item => item.id === selectionAnchorId());
+      const currentIndex = entries.findIndex(item => item.id === id);
       if (anchorIndex >= 0 && currentIndex >= 0) {
         const next = event.ctrlKey || event.metaKey ? new Set(selectedIds()) : new Set<string>();
         const start = Math.min(anchorIndex, currentIndex);
         const end = Math.max(anchorIndex, currentIndex);
-        for (let index = start; index <= end; index += 1) next.add(connections[index].id);
+        for (let index = start; index <= end; index += 1) next.add(entries[index].id);
         setSelectedIds(next);
         return;
       }
@@ -153,6 +199,9 @@ export const AssetList: Component<AssetListProps> = (props) => {
     }
     setSelectionAnchorId(id);
   };
+
+  const selectConnection = (event: MouseEvent, connection: ConnectionRecord) =>
+    selectAsset(event, connection.id, visibleConnections());
 
   const testConnectionLatency = async (connection: ConnectionRecord, force = false) => {
     if (connection.protocol === "local") return;
@@ -238,12 +287,9 @@ export const AssetList: Component<AssetListProps> = (props) => {
     }
   };
 
-  const newConnectionActions = (): AssetMenuAction[] => [
+  const terminalConnectionActions = (): AssetMenuAction[] => [
     { label: "SSH 连接", icon: "terminal", onSelect: () => props.onNewConnection(folderId() ?? undefined, "ssh") },
     { label: "本地终端", icon: "terminal", onSelect: () => props.onNewConnection(folderId() ?? undefined, "local") },
-    { label: "MySQL", icon: "database", onSelect: () => props.onNewConnection(folderId() ?? undefined, "mysql") },
-    { label: "PostgreSQL", icon: "database", onSelect: () => props.onNewConnection(folderId() ?? undefined, "postgresql") },
-    { label: "瀚高数据库", icon: "database", onSelect: () => props.onNewConnection(folderId() ?? undefined, "highgo") },
   ];
 
   const databaseConnectionActions = (): AssetMenuAction[] => [
@@ -274,9 +320,67 @@ export const AssetList: Component<AssetListProps> = (props) => {
     { label: "创建副本", icon: "copyPlus", onSelect: () => props.onCopy(connection) },
   ];
 
+  const openApiMenu = (event: MouseEvent, request: ApiRequestRecord) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (!selectedIds().has(request.id)) setSelectedIds(new Set([request.id]));
+    setConnectionMenu(null);
+    setContextMenu(null);
+    setApiMenu({ x: event.clientX, y: event.clientY, request });
+  };
+
+  const renameApiRequest = async (request: ApiRequestRecord) => {
+    const name = await feedback.prompt("请输入新的请求名称", request.name, "重命名请求");
+    if (!name?.trim() || name.trim() === request.name) return;
+    try {
+      await apiStore.renameRequest(request.id, name.trim());
+    } catch (error) {
+      feedback.error("重命名失败：" + String(error instanceof Error ? error.message : error));
+    }
+  };
+
+  const removeApiRequest = async (request: ApiRequestRecord) => {
+    if (!await feedback.confirm(`删除请求「${request.name}」？历史记录会保留。`, "删除请求")) return;
+    try {
+      await apiStore.deleteRequest(request.id);
+      feedback.success("请求已删除");
+    } catch (error) {
+      feedback.error("删除失败：" + String(error instanceof Error ? error.message : error));
+    }
+  };
+
+  // 与连接行使用同一套菜单结构，保证右键体验一致
+  const apiMenuItems = (request: ApiRequestRecord): AssetMenuAction[] => {
+    const folder = apiRequestFolder(request);
+    return [
+      { label: "打开", icon: "play", onSelect: () => props.onOpenApiRequest?.(request) },
+      { label: "刷新", icon: "refresh", onSelect: () => { void connectionStore.loadConnections(); void apiStore.load(true); } },
+      { label: "新标签页打开", icon: "plus", onSelect: () => props.onOpenApiRequest?.(request) },
+      { label: "新窗口打开", icon: "copyPlus", disabled: true },
+      { label: "同屏打开", icon: "view", disabled: true },
+      { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: props.onNewFolder },
+      { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions() },
+      { label: "新建数据库连接", icon: "database", children: databaseConnectionActions() },
+      { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(folder ?? undefined, "api") },
+      {
+        label: "克隆",
+        icon: "copyPlus",
+        onSelect: () => void apiStore.duplicateRequest(request).then(
+          () => feedback.success("已复制一份"),
+          error => feedback.error("复制失败：" + String(error instanceof Error ? error.message : error)),
+        ),
+      },
+      { label: "编辑", icon: "edit", onSelect: () => props.onOpenApiRequest?.(request) },
+      { label: "删除", icon: "trash", danger: true, onSelect: () => void removeApiRequest(request) },
+      { label: "重命名", icon: "edit", onSelect: () => void renameApiRequest(request) },
+      { label: "更多", icon: "chevronDown", children: moreActions() },
+    ];
+  };
+
   const openContextMenu = (event: MouseEvent) => {
     event.preventDefault();
     setConnectionMenu(null);
+    setApiMenu(null);
     // 直接传光标坐标，落点由 AssetContextMenu 按真实尺寸翻转/限高
     setContextMenu({ x: event.clientX, y: event.clientY });
   };
@@ -289,6 +393,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
       setSelectionAnchorId(connection.id);
     }
     setContextMenu(null);
+    setApiMenu(null);
     setConnectionMenu({
       x: event.clientX,
       y: event.clientY,
@@ -312,6 +417,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
   const closeMenus = () => {
     setContextMenu(null);
     setConnectionMenu(null);
+    setApiMenu(null);
     setMoreMenu(null);
   };
 
@@ -345,8 +451,8 @@ export const AssetList: Component<AssetListProps> = (props) => {
             </div>
           </Show>
         </div>
-        <span class="asset-toolbar-meta">{visibleFolders().length} 个文件夹 · {visibleConnections().length} 个连接</span>
-        <div class="asset-selection" classList={{ "is-empty": selectedConnections().length === 0 }}>已选择 <strong>{selectedConnections().length}</strong> 个连接</div>
+        <span class="asset-toolbar-meta">{visibleFolders().length} 个目录 · {visibleConnections().length + visibleApiRequests().length} 个资产</span>
+        <div class="asset-selection" classList={{ "is-empty": selectedConnections().length === 0 && !selectedApiCount() }}>已选择 <strong>{selectedConnections().length + selectedApiCount()}</strong> 个资产</div>
         <div class="asset-toolbar-actions">
           <label class="asset-search">
             <Icon name="search" size={15} />
@@ -354,7 +460,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
               class="field-flush"
               value={query()}
               onInput={event => setQuery(event.currentTarget.value)}
-              placeholder="名称, IP, User"
+              placeholder="名称, 地址, 方法"
             />
           </label>
           <button class="asset-icon-button" title="回到资产列表根目录" aria-label="回到资产列表根目录" onClick={() => { setFolderId(null); setQuery(""); }}>
@@ -366,7 +472,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
           <button class="asset-icon-button asset-ping-toggle" title="测试当前列表延迟" aria-label="测试当前列表延迟" onClick={refreshVisibleLatencies}>
             <Icon name="activity" size={16} />
           </button>
-          <button class="asset-icon-button asset-primary" title="新建连接" aria-label="新建连接" onClick={() => props.onNewConnection(folderId() ?? undefined)}>
+          <button class="asset-icon-button asset-primary" title="新建终端连接" aria-label="新建终端连接" onClick={() => props.onNewConnection(folderId() ?? undefined)}>
             <Icon name="plus" size={16} />
           </button>
           <button class="asset-icon-button asset-folder-add" title="新建文件夹" aria-label="新建文件夹" onClick={props.onNewFolder}>
@@ -390,11 +496,11 @@ export const AssetList: Component<AssetListProps> = (props) => {
       <div class="asset-table" onClick={clearSelectionFromBlankArea}>
         <div class="asset-row asset-table-head">
           <div>名称 <span class="asset-sort-indicator"><Icon name="chevronUp" size={11} /></span></div>
-          <div>延迟</div>
-          <div>Host</div>
-          <div>User</div>
+          <div>{uiStore.assetFilter() === "api" ? "—" : "延迟"}</div>
+          <div>{uiStore.assetFilter() === "api" ? "地址" : "Host"}</div>
+          <div>{uiStore.assetFilter() === "api" ? "方法" : "User"}</div>
           <div>创建时间</div>
-          <div>最近连接</div>
+          <div>{uiStore.assetFilter() === "api" ? "更新时间" : "最近连接"}</div>
         </div>
 
         <Show when={currentFolder() && !query().trim()}>
@@ -426,7 +532,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
               <div class="asset-name-cell"><span class="asset-folder-icon"><ColorIcon name="folder" size={16} /></span>{folder.name}</div>
               <div>—</div><div>—</div><div>—</div><div>—</div>
               <div>
-                {folderConnectionCount(folder.id)} 个连接
+                {folderConnectionCount(folder.id)} 个资产
               </div>
             </div>
           )}
@@ -452,14 +558,32 @@ export const AssetList: Component<AssetListProps> = (props) => {
           )}
         </For>
 
-        <Show when={visibleFolders().length === 0 && visibleConnections().length === 0}>
+        <For each={visibleApiRequests()}>
+          {(request) => (
+            <div
+              class={`asset-row asset-connection-row ${selectedIds().has(request.id) ? "selected" : ""}`}
+              onClick={(event) => selectAsset(event, request.id, visibleApiRequests())}
+              onDblClick={() => props.onOpenApiRequest?.(request)}
+              onContextMenu={(event) => openApiMenu(event, request)}
+            >
+              <div class="asset-name-cell"><span class="asset-terminal-icon protocol-api"><ProtocolIcon kind="api" size={18} /></span>{request.name}</div>
+              <div class="asset-muted">—</div>
+              <div class="asset-mono asset-host-cell" title={request.url}><Icon name="copy" size={11} /><span>{request.url || "—"}</span></div>
+              <div class="asset-mono">{request.method}</div>
+              <div class="asset-time-cell">{formatTime(request.created_at)}</div>
+              <div class="asset-time-cell">{formatTime(request.updated_at)}</div>
+            </div>
+          )}
+        </For>
+
+        <Show when={visibleFolders().length === 0 && visibleConnections().length === 0 && visibleApiRequests().length === 0}>
           <div class="asset-empty">
-            <span><ProtocolIcon kind={uiStore.assetFilter() === "database" ? "database" : "terminal"} size={16} /></span>
-            <strong>{query() ? "没有匹配的连接" : "这里还没有连接"}</strong>
+            <span><ProtocolIcon kind={uiStore.assetFilter() === "database" ? "database" : uiStore.assetFilter() === "api" ? "api" : "terminal"} size={16} /></span>
+            <strong>{query() ? "没有匹配的资产" : "这里还没有资产"}</strong>
             <p class="asset-empty-hint">
-              {query() ? "换个关键词试试，或清空搜索查看全部资产" : "新建一个连接，或从其他工具导入现有配置"}
+              {query() ? "换个关键词试试，或清空搜索查看全部资产" : "新建连接或接口请求，或从其他工具导入现有配置"}
             </p>
-            <button onClick={() => props.onNewConnection(folderId() ?? undefined)}>新建连接</button>
+            <button onClick={() => uiStore.assetFilter() === "api" ? props.onNewConnection(folderId() ?? undefined, "api") : props.onNewConnection(folderId() ?? undefined)}>{uiStore.assetFilter() === "api" ? "新建接口请求" : "新建终端连接"}</button>
           </div>
         </Show>
       </div>
@@ -470,8 +594,9 @@ export const AssetList: Component<AssetListProps> = (props) => {
           y={contextMenu()!.y}
           items={[
             { label: "新建目录", icon: "folder", onSelect: props.onNewFolder },
-            { label: "新建连接", icon: "link", children: newConnectionActions() },
+            { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions() },
             { label: "新建数据库连接", icon: "database", children: databaseConnectionActions() },
+            { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(folderId() ?? undefined, "api") },
             { label: "删除", icon: "trash", disabled: true, separatorBefore: true },
             { label: "重命名", icon: "edit", disabled: true },
             { label: "复制", icon: "copy", disabled: true },
@@ -482,6 +607,33 @@ export const AssetList: Component<AssetListProps> = (props) => {
           ]}
           onClose={() => setContextMenu(null)}
         />
+      </Show>
+
+      <Show when={apiMenu()}>
+        {state => (
+          <AssetContextMenu
+            x={state().x}
+            y={state().y}
+            headerActions={[
+              {
+                label: "复制请求地址",
+                icon: "copy",
+                onSelect: () => void navigator.clipboard.writeText(`${state().request.method} ${state().request.url}`),
+              },
+              { label: "剪切", icon: "scissors", disabled: true },
+              {
+                label: "创建副本",
+                icon: "copyPlus",
+                onSelect: () => void apiStore.duplicateRequest(state().request).then(
+                  () => feedback.success("已复制一份"),
+                  error => feedback.error("复制失败：" + String(error instanceof Error ? error.message : error)),
+                ),
+              },
+            ]}
+            items={apiMenuItems(state().request)}
+            onClose={closeMenus}
+          />
+        )}
       </Show>
 
       <Show when={moreMenu()}>
@@ -508,8 +660,9 @@ export const AssetList: Component<AssetListProps> = (props) => {
                 { label: "新窗口打开", icon: "copyPlus", disabled: true },
                 { label: "同屏打开", icon: "view", disabled: true },
                 { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: props.onNewFolder },
-                { label: "新建连接", icon: "link", children: newConnectionActions() },
+                { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions() },
                 { label: "新建数据库连接", icon: "database", children: databaseConnectionActions() },
+                { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(connectionMenu()!.connection.folder_id, "api") },
                 { label: "克隆", icon: "copyPlus", onSelect: () => props.onCopy(connectionMenu()!.connection) },
                 { label: "编辑", icon: "edit", onSelect: () => props.onEdit(connectionMenu()!.connection) },
                 { label: "删除", icon: "trash", danger: true, onSelect: () => props.onDelete(connectionMenu()!.connection) },

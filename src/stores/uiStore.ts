@@ -4,16 +4,17 @@ import { createSignal } from "solid-js";
 // 默认展开，SSH 连接成功后自动打开 SFTP 并加载文件列表
 const [filesCollapsed, setFilesCollapsed] = createSignal(false);
 const [filesStacked, setFilesStackedSignal] = createSignal(localStorage.getItem("portnest-files-stacked") === "true");
-export type AssetFilter = "all" | "terminal" | "database";
+export type AssetFilter = "all" | "terminal" | "database" | "api";
 const [assetFilter, setAssetFilter] = createSignal<AssetFilter>("all");
 const [assetTreeVisible, setAssetTreeVisible] = createSignal(true);
 
 /**
- * 侧栏的模块：资产树（SSH / 数据库）或接口集合。
+ * 侧栏的模块：资产树（SSH / 数据库）或接口请求。
  * 接口与终端、数据库同级，切换只换侧栏内容，主工作区仍然复用同一套标签栏。
  */
 export type AssetModule = "assets" | "api";
-const readAssetModule = (): AssetModule => (localStorage.getItem("portnest-asset-module") === "api" ? "api" : "assets");
+// 接口已并入资产树，模块只剩「资产树」一个；保留类型兼容旧调用点
+const readAssetModule = (): AssetModule => "assets";
 const [assetModule, setAssetModuleSignal] = createSignal<AssetModule>(readAssetModule());
 const setAssetModule = (value: AssetModule) => {
   localStorage.setItem("portnest-asset-module", value);
@@ -71,7 +72,11 @@ window.addEventListener("storage", event => {
 
 const DATABASE_PROTOCOLS = new Set(["mysql", "postgresql", "highgo"]);
 
+/** 当前筛选是否包含接口请求（接口和终端、数据库一样，都是资产） */
+export const includesApiAssets = (filter = assetFilter()) => filter === "all" || filter === "api";
+
 export const matchesAssetFilter = (protocol: string, filter = assetFilter()) => {
+  if (filter === "api") return false;
   if (filter === "database") return DATABASE_PROTOCOLS.has(protocol);
   if (filter === "terminal") return protocol === "ssh" || protocol === "sftp" || protocol === "local";
   return protocol === "ssh" || protocol === "sftp" || protocol === "local" || DATABASE_PROTOCOLS.has(protocol);

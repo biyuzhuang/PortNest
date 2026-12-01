@@ -176,11 +176,90 @@
 /* ---------- 工作区：请求条 ---------------------------------------------- */
 
 .api-workspace {
+  position: relative;
   display: flex;
   height: 100%;
   min-width: 0;
   flex-direction: column;
   background: var(--surface-base);
+}
+
+/* 请求条右侧：环境切换与发送历史（原先放在资产树底部） */
+.api-workspace-tools { display: flex; flex: none; gap: 6px; }
+.api-env-btn .api-dot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--pn-amber);
+}
+.api-env-btn .api-dot.is-on { background: var(--pn-green); }
+.api-badge-btn.is-active {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line-control));
+  background: var(--accent-soft);
+}
+
+.api-history-pop {
+  position: absolute;
+  top: 48px;
+  right: 12px;
+  z-index: 60;
+  display: flex;
+  width: 340px;
+  max-height: min(52vh, 460px);
+  flex-direction: column;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-menu);
+}
+.api-history-pop > header {
+  display: flex;
+  flex: none;
+  height: 34px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.api-history-pop > header strong { color: var(--text-2); font-size: 12px; font-weight: 650; }
+.api-history-pop-actions { display: flex; gap: 2px; }
+.api-history-pop-actions button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.api-history-pop-actions button:hover { color: var(--text-1); background: var(--surface-hover); }
+.api-history-pop-list { min-height: 0; overflow: auto; padding: 4px; }
+.api-history-pop-empty { padding: 16px 12px; color: var(--text-3); font-size: 11.5px; }
+.api-history-pop .api-history-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-2);
+  text-align: left;
+  cursor: pointer;
+}
+.api-history-pop .api-history-row:hover { background: var(--surface-hover); color: var(--text-1); }
+
+/* 接口资产树的空态：与资产树其它空提示同一密度 */
+.api-tree-empty {
+  padding: 8px 10px;
+  color: var(--text-3);
+  font-size: 11.5px;
+  line-height: 1.5;
 }
 
 .api-reqbar {
@@ -192,39 +271,65 @@
   border-bottom: 1px solid var(--line);
 }
 
-.api-method-btn {
-  display: inline-flex;
-  height: 32px;
-  min-width: 92px;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 0 8px 0 10px;
-  border: 1px solid var(--line-control);
-  border-radius: var(--r-sm);
-  background: var(--surface-base);
-  cursor: pointer;
-}
-.api-method-btn:hover { border-color: var(--line-strong); }
-.api-method-btn .api-m { min-width: 0; background: transparent; font-size: 11.5px; }
-
-.api-url-wrap {
+/* 方法选择器与地址栏合成一个控件：只有一层边框，不再出现“框中框” */
+.api-url-combo {
   display: flex;
   height: 32px;
   flex: 1;
   min-width: 0;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px 0 10px;
+  overflow: visible;
   border: 1px solid var(--line-control);
   border-radius: var(--r-sm);
   background: var(--surface-sunken);
+  transition: border-color var(--dur-hover) ease, box-shadow var(--dur-hover) ease;
 }
-.api-url-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.api-url-combo:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+.api-method-slot { position: relative; display: flex; height: 100%; flex: none; align-items: center; border-right: 1px solid var(--line-control); }
+.api-method-btn {
+  display: inline-flex;
+  height: 100%;
+  min-width: 92px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 0 8px 0 10px;
+  border: 0;
+  border-radius: var(--r-sm) 0 0 var(--r-sm);
+  background: transparent;
+  color: var(--text-1);
+  cursor: pointer;
+}
+.api-method-btn:hover { background: var(--surface-hover); }
+.api-method-btn .api-m { min-width: 0; background: transparent; font-size: 11.5px; }
+.api-method-list {
+  position: absolute;
+  top: 34px;
+  left: -1px;
+  z-index: 40;
+  display: grid;
+  width: 132px;
+  border: 1px solid var(--line);
+  background: var(--surface-raised, var(--surface-base));
+  box-shadow: var(--ui-menu-shadow, 0 8px 24px rgba(0,0,0,.16));
+}
+
+.api-url-wrap {
+  display: flex;
+  height: 100%;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 0;
+  background: transparent;
+}
 .api-url-wrap input {
   height: 100%;
   flex: 1;
   min-width: 0;
+  min-height: 0;
   padding: 0;
   border: 0;
   background: transparent;
@@ -331,25 +436,34 @@
 
 .api-editor-pad { padding: 10px 12px 14px; }
 
-/* 键值表 */
-.api-kv { display: flex; flex-direction: column; }
+/* 键值表：统一表头底色、行分隔线与控件高度，视觉密度对齐数据库工作区 */
+.api-kv {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-base);
+}
 .api-kv-row {
   display: grid;
-  grid-template-columns: 22px minmax(120px, 1fr) minmax(160px, 1.6fr) 26px;
+  grid-template-columns: 28px minmax(120px, 1fr) minmax(160px, 1.6fr) 28px;
   align-items: center;
   gap: 0;
+  min-height: 30px;
   border-bottom: 1px solid var(--line);
-  min-height: 28px;
 }
+.api-kv-row:last-of-type { border-bottom: 0; }
 .api-kv-row.is-head {
-  min-height: 24px;
+  min-height: 26px;
   border-bottom: 1px solid var(--line);
+  background: var(--surface-sunken);
   color: var(--text-3);
   font-size: 10.5px;
   font-weight: 600;
   letter-spacing: .04em;
 }
-.api-kv-row.is-head > div { padding: 0 8px; }
+.api-kv-row.is-head > div { padding: 0 9px; }
 .api-kv-row:not(.is-head):hover { background: var(--surface-hover); }
 .api-kv-row.is-off .api-kv-input { color: var(--text-3); text-decoration: line-through; }
 .api-kv-cell { display: flex; height: 100%; align-items: center; border-right: 1px solid var(--line); }
@@ -359,8 +473,8 @@
 .api-kv-input {
   width: 100%;
   height: 100%;
-  min-height: 28px;
-  padding: 0 8px;
+  min-height: 30px;
+  padding: 0 9px;
   border: 0;
   background: transparent;
   color: var(--text-1);
@@ -369,7 +483,8 @@
   outline: none;
 }
 .api-kv-input::placeholder { color: var(--text-3); }
-.api-kv-input:focus { background: var(--surface-sunken); box-shadow: inset 0 0 0 1px var(--accent); }
+.api-kv-input.field-flush:hover { background: var(--surface-hover); }
+.api-kv-input.field-flush:focus { background: var(--surface-base); box-shadow: inset 0 0 0 1px var(--accent); }
 .api-kv-del {
   display: grid;
   width: 100%;
@@ -379,25 +494,27 @@
   background: transparent;
   color: var(--text-3);
   cursor: pointer;
-  opacity: 0;
+  opacity: .45;
 }
-.api-kv-row:hover .api-kv-del { opacity: 1; }
+.api-kv-row:hover .api-kv-del,
+.api-kv-del:focus-visible { opacity: 1; }
 .api-kv-del:hover { color: var(--pn-red); }
 
 .api-kv-add {
   display: flex;
   height: 28px;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 0 10px;
-  border: 0;
-  border-bottom: 1px solid var(--line);
+  margin-top: 6px;
+  border: 1px dashed var(--line);
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--text-3);
   font-size: 11.5px;
   cursor: pointer;
 }
-.api-kv-add:hover { color: var(--accent); background: var(--surface-hover); }
+.api-kv-add:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
 
 /* 请求体 / 文本域 */
 .api-bodybar { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
@@ -428,7 +545,7 @@
   resize: vertical;
   outline: none;
 }
-.api-textarea:focus { border-color: var(--accent); }
+.api-textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
 
 .api-hint {
   display: flex;
@@ -699,8 +816,56 @@
 
 /* ---------- 设置页：接口调用卡片 ---------------------------------------- */
 
-.api-settings-table { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
-.api-settings-table .api-kv-row { grid-template-columns: 22px minmax(120px, 1fr) minmax(160px, 1.6fr) 26px; }
+.api-settings-table { display: flex; flex-direction: column; }
+.api-settings-table .api-kv-row { grid-template-columns: 28px minmax(120px, 1fr) minmax(160px, 1.6fr) 28px; }
+
+/* ---------- 设置页：接口调用专属排版 ------------------------------------ */
+
+.api-settings-page .settings-page-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.api-settings-page .settings-page-heading p { flex: 1 1 320px; }
+.api-settings-scope {
+  display: inline-flex;
+  height: 22px;
+  flex: none;
+  align-items: center;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 32%, var(--line));
+  border-radius: var(--r-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.api-settings-page .settings-grid { align-items: start; gap: 10px; }
+.api-settings-page .settings-card { border-radius: var(--r-md, 9px); }
+.api-settings-page .settings-card-title { padding: 11px 14px; }
+.api-settings-page .settings-card label { min-height: 42px; padding: 6px 14px; }
+.api-settings-page .settings-card label > span > small { max-width: 300px; }
+.api-settings-page .settings-card input:not([type="checkbox"]):not([type="range"]) { max-width: 260px; }
+.api-settings-page .settings-appearance-note {
+  margin: 10px 14px 12px;
+  padding: 8px 10px;
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+  line-height: 1.6;
+}
+.api-settings-page .api-env-tabs { padding: 2px 14px 0; }
+.api-settings-page .api-env-editor { padding: 0 14px 14px; }
+.api-settings-page .api-env-head { flex-wrap: wrap; gap: 10px; padding: 8px 0 2px; }
+.api-settings-page .api-env-head .api-input { max-width: 240px; }
+.api-settings-page .api-env-activate {
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+}
+.api-settings-page .api-env-count-hint { font-variant-numeric: tabular-nums; }
+.api-settings-page .settings-inline-button { min-width: 58px; justify-content: center; }
 
 /* ---------- 动画 -------------------------------------------------------- */
 

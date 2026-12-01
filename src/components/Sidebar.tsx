@@ -6,14 +6,15 @@ import {
   countFolderConnections,
   sortAssetsByTreeOrder,
 } from "../stores/connectionStore";
-import { matchesAssetFilter, uiStore, type AssetFilter } from "../stores/uiStore";
+import { includesApiAssets, matchesAssetFilter, uiStore, type AssetFilter } from "../stores/uiStore";
 import { feedback } from "../stores/feedbackStore";
+import { apiStore } from "../stores/apiStore";
 import { ProtocolIcon } from "./ProtocolIcon";
 import { ColorIcon } from "./ColorIcon";
 import { Icon } from "./Icon";
 import { AssetContextMenu, type AssetMenuAction, type AssetMenuHeaderAction } from "./AssetContextMenu";
 import { api } from "../utils/api";
-import { ApiSidebar } from "./api/ApiSidebar";
+import type { ApiRequestRecord } from "../utils/apiClient";
 
 interface SidebarProps {
   width?: number;
@@ -24,6 +25,8 @@ interface SidebarProps {
   onOpenAI?: () => void;
   onOpenTransfer?: () => void;
   onNewConnection?: (folderId?: string, protocol?: string) => void;
+  onNewApiRequest?: (collectionId?: string) => void;
+  onOpenApiRequest?: (request: ApiRequestRecord) => void;
   onNewFolder?: (parentId?: string) => void;
   onCopyConnection?: (conn: ConnectionRecord) => void;
   onOpenLocalTerminal?: () => void;
@@ -39,7 +42,9 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const [searchQuery, setSearchQuery] = createSignal("");
   const [searchOpen, setSearchOpen] = createSignal(false);
   const [contextMenuConn, setContextMenuConn] = createSignal<ConnectionRecord | null>(null);
+  const [contextMenuApi, setContextMenuApi] = createSignal<ApiRequestRecord | null>(null);
   const [showContextMenu, setShowContextMenu] = createSignal(false);
+  const [showApiContextMenu, setShowApiContextMenu] = createSignal(false);
   const [dragOverFolderId, setDragOverFolderId] = createSignal<string | null>(null);
   const [dragOverRoot, setDragOverRoot] = createSignal(false);
   const [draggingConnectionId, setDraggingConnectionId] = createSignal<string | null>(null);
@@ -103,6 +108,40 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     sortAssetsByTreeOrder(
       state.folders.filter(folder => folder.parentId === parentId)
     );
+
+  const showApiAssets = () => includesApiAssets();
+
+  const apiMatches = (record: ApiRequestRecord) => {
+    const query = searchQuery().trim().toLowerCase();
+    if (!query) return true;
+    return record.name.toLowerCase().includes(query)
+      || record.url.toLowerCase().includes(query)
+      || record.method.toLowerCase().includes(query);
+  };
+
+  /** 请求所属目录；目录已被删除的请求回落到根目录 */
+  const apiRequestFolder = (record: ApiRequestRecord) =>
+    record.collection_id && state.folders.some(folder => folder.id === record.collection_id)
+      ? record.collection_id
+      : null;
+
+  /** 目录内的接口请求；搜索时同样按所属目录渲染，避免根目录重复 */
+  const apiRequestsOf = (folderId: string | null) =>
+    [...apiStore.requests()]
+      .filter(item => apiRequestFolder(item) === folderId && apiMatches(item))
+      .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+
+  const rootApiRequests = () =>
+    searchQuery().trim()
+      ? apiStore.requests().filter(apiMatches).sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name))
+      : apiRequestsOf(null);
+
+  const countApiInFolder = (folderId: string): number => {
+    const direct = apiStore.requests().filter(item => item.collection_id === folderId && apiMatches(item)).length;
+    return state.folders
+      .filter(folder => folder.parentId === folderId)
+      .reduce((total, folder) => total + countApiInFolder(folder.id), direct);
+  };
 
   const persistConnectionMove = (
     connectionId: string,
@@ -421,13 +460,15 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const displayedConnectionCount = createMemo(() => {
     const query = searchQuery().trim().toLowerCase();
     const validFolderIds = new Set(state.folders.map(folder => folder.id));
-    return state.connections.filter(connection => {
+    const connectionCount = state.connections.filter(connection => {
       if (!matchesAssetFilter(connection.protocol)) return false;
       if (connection.folder_id && !validFolderIds.has(connection.folder_id)) return false;
       if (!query) return true;
       return connection.name.toLowerCase().includes(query)
         || connection.host.toLowerCase().includes(query);
     }).length;
+    const apiCount = showApiAssets() ? apiStore.requests().filter(apiMatches).length : 0;
+    return connectionCount + apiCount;
   });
 
   const folderConnectionCount = (folderId: string) =>
@@ -436,7 +477,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       state.connections,
       state.folders,
       connection => matchesAssetFilter(connection.protocol),
-    );
+    ) + (showApiAssets() ? countApiInFolder(folderId) : 0);
 
   const selectAssetFilter = (filter: AssetFilter) => {
     uiStore.setAssetFilter(filter);
@@ -448,28 +489,37 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const handleContextMenu = (e: MouseEvent, conn: ConnectionRecord) => {
     e.preventDefault();
     e.stopPropagation();
-    // 关闭 folder/背景 的右键菜单，避免与连接菜单同时出现（"新建连接"等不应该在会话上出现）
+    // 关闭 folder/背景 的右键菜单，避免与连接菜单同时出现（"新建终端连接"等不应该在会话上出现）
     setShowFolderMenu(false);
+    setShowApiContextMenu(false);
     setContextMenuConn(conn);
     setContextMenuPos({ x: e.clientX, y: e.clientY });
     setShowContextMenu(true);
+  };
+
+  const handleApiContextMenu = (e: MouseEvent, request: ApiRequestRecord) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setShowContextMenu(false);
+    setShowFolderMenu(false);
+    setContextMenuApi(request);
+    setContextMenuPos({ x: e.clientX, y: e.clientY });
+    setShowApiContextMenu(true);
   };
 
   const handleFolderContextMenu = (e: MouseEvent, folder: ConnectionFolder) => {
     e.preventDefault();
     e.stopPropagation();
     setShowContextMenu(false);
+    setShowApiContextMenu(false);
     setContextMenuFolder(folder);
     setContextMenuPos({ x: e.clientX, y: e.clientY });
     setShowFolderMenu(true);
   };
 
-  const newConnectionActions = (targetFolderId?: string | null): AssetMenuAction[] => [
+  const terminalConnectionActions = (targetFolderId?: string | null): AssetMenuAction[] => [
     { label: "SSH 连接", icon: "terminal", onSelect: () => props.onNewConnection?.(targetFolderId ?? undefined, "ssh") },
     { label: "本地终端", icon: "terminal", onSelect: () => props.onNewConnection?.(targetFolderId ?? undefined, "local") },
-    { label: "MySQL", icon: "database", onSelect: () => props.onNewConnection?.(targetFolderId ?? undefined, "mysql") },
-    { label: "PostgreSQL", icon: "database", onSelect: () => props.onNewConnection?.(targetFolderId ?? undefined, "postgresql") },
-    { label: "瀚高数据库", icon: "database", onSelect: () => props.onNewConnection?.(targetFolderId ?? undefined, "highgo") },
   ];
 
   const databaseConnectionActions = (targetFolderId?: string | null): AssetMenuAction[] => [
@@ -518,8 +568,9 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { label: "新窗口打开", icon: "copyPlus", disabled: true },
     { label: "同屏打开", icon: "view", disabled: true },
     { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: () => props.onNewFolder?.(connection.folder_id ?? undefined) },
-    { label: "新建连接", icon: "link", children: newConnectionActions(connection.folder_id) },
+    { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions(connection.folder_id) },
     { label: "新建数据库连接", icon: "database", children: databaseConnectionActions(connection.folder_id) },
+    { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection?.(connection.folder_id, "api") },
     { label: "克隆", icon: "copyPlus", onSelect: () => props.onCopyConnection?.(connection) },
     { label: "编辑", icon: "edit", onSelect: () => props.onEdit(connection) },
     { label: "删除", icon: "trash", danger: true, onSelect: () => props.onDelete(connection) },
@@ -527,13 +578,79 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     { label: "更多", icon: "chevronDown", children: moreActions() },
   ];
 
+  const renameApiRequest = async (request: ApiRequestRecord) => {
+    const name = await feedback.prompt("请输入新的请求名称", request.name, "重命名请求");
+    if (!name?.trim() || name.trim() === request.name) return;
+    try {
+      await apiStore.renameRequest(request.id, name.trim());
+    } catch (error) {
+      feedback.error("重命名失败：" + String(error instanceof Error ? error.message : error));
+    }
+  };
+
+  const removeApiRequest = async (request: ApiRequestRecord) => {
+    if (!await feedback.confirm(`删除请求「${request.name}」？历史记录会保留。`, "删除请求")) return;
+    try {
+      await apiStore.deleteRequest(request.id);
+      feedback.success("请求已删除");
+    } catch (error) {
+      feedback.error("删除失败：" + String(error instanceof Error ? error.message : error));
+    }
+  };
+
+  // 接口请求的右键菜单与终端 / 数据库保持同一套条目顺序，只是把动作换成请求动作
+  const apiConnectionMenuItems = (request: ApiRequestRecord): AssetMenuAction[] => {
+    const folder = apiRequestFolder(request);
+    return [
+      { label: "打开", icon: "play", onSelect: () => props.onOpenApiRequest?.(request) },
+      { label: "刷新", icon: "refresh", onSelect: () => { void apiStore.load(true); void connectionStore.loadConnections(); } },
+      { label: "新标签页打开", icon: "plus", onSelect: () => props.onOpenApiRequest?.(request) },
+      { label: "新窗口打开", icon: "copyPlus", disabled: true },
+      { label: "同屏打开", icon: "view", disabled: true },
+      { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: () => props.onNewFolder?.(folder ?? undefined) },
+      { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions(folder) },
+      { label: "新建数据库连接", icon: "database", children: databaseConnectionActions(folder) },
+      { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection?.(folder ?? undefined, "api") },
+      {
+        label: "克隆",
+        icon: "copyPlus",
+        onSelect: () => void apiStore.duplicateRequest(request).then(
+          () => feedback.success("已复制一份"),
+          error => feedback.error("复制失败：" + String(error instanceof Error ? error.message : error)),
+        ),
+      },
+      { label: "编辑", icon: "edit", onSelect: () => props.onOpenApiRequest?.(request) },
+      { label: "删除", icon: "trash", danger: true, onSelect: () => void removeApiRequest(request) },
+      { label: "重命名", icon: "edit", onSelect: () => void renameApiRequest(request) },
+      { label: "更多", icon: "chevronDown", children: moreActions() },
+    ];
+  };
+
+  const apiHeaderActions = (request: ApiRequestRecord): AssetMenuHeaderAction[] => [
+    {
+      label: "复制请求地址",
+      icon: "copy",
+      onSelect: () => void navigator.clipboard.writeText(`${request.method} ${request.url}`),
+    },
+    { label: "剪切", icon: "scissors", disabled: true },
+    {
+      label: "创建副本",
+      icon: "copyPlus",
+      onSelect: () => void apiStore.duplicateRequest(request).then(
+        () => feedback.success("已复制一份"),
+        error => feedback.error("复制失败：" + String(error instanceof Error ? error.message : error)),
+      ),
+    },
+  ];
+
   const folderMenuItems = (): AssetMenuAction[] => {
     const folder = contextMenuFolder();
     return [
       { label: "新建目录", icon: "folder", onSelect: () => props.onNewFolder?.(folder?.id) },
-      { label: "新建连接", icon: "link", children: newConnectionActions(folder?.id) },
+      { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions(folder?.id) },
       { label: "新建数据库连接", icon: "database", children: databaseConnectionActions(folder?.id) },
-      { label: "删除", icon: "trash", danger: true, disabled: !folder, separatorBefore: true, onSelect: () => { if (!folder) return; void (async () => { if (await feedback.confirm("确定要删除此文件夹吗？", "删除文件夹")) await connectionStore.deleteFolder(folder.id); })(); } },
+      { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection?.(folder?.id, "api") },
+      { label: "删除", icon: "trash", danger: true, disabled: !folder, separatorBefore: true, onSelect: () => { if (!folder) return; void (async () => { if (await feedback.confirm("确定要删除此目录吗？目录内的连接和接口请求会移动到上级目录。", "删除目录")) { await connectionStore.deleteFolder(folder.id); await apiStore.load(true).catch(() => undefined); } })(); } },
       { label: "重命名", icon: "edit", disabled: !folder, onSelect: () => { if (!folder) return; void (async () => { const nextName = await feedback.prompt("请输入新的文件夹名称", folder.name, "重命名文件夹"); if (nextName?.trim() && nextName.trim() !== folder.name) await connectionStore.renameFolder(folder.id, nextName.trim()); })(); } },
       { label: "复制", icon: "copy", disabled: true },
       { label: "剪切", icon: "scissors", disabled: true },
@@ -547,6 +664,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     e.preventDefault();
     e.stopPropagation();
     setShowContextMenu(false);
+    setShowApiContextMenu(false);
     setContextMenuFolder(null);
     setContextMenuPos({ x: e.clientX, y: e.clientY });
     setShowFolderMenu(true);
@@ -562,6 +680,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       if (target.closest(".context-menu, .asset-context-menu")) return;
       setShowContextMenu(false);
       setShowFolderMenu(false);
+      setShowApiContextMenu(false);
     };
     document.addEventListener("mousedown", handleDocMouseDown);
     onCleanup(() => document.removeEventListener("mousedown", handleDocMouseDown));
@@ -573,22 +692,16 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   };
 
   return (
-    <div class={`sidebar ${uiStore.assetTreeVisible() ? "" : "tree-collapsed"}`} style={`--asset-sidebar-width:${props.width || 286}px`} onClick={() => { setShowContextMenu(false); setShowFolderMenu(false); }}>
+    <div class={`sidebar ${uiStore.assetTreeVisible() ? "" : "tree-collapsed"}`} style={`--asset-sidebar-width:${props.width || 286}px`} onClick={() => { setShowContextMenu(false); setShowFolderMenu(false); setShowApiContextMenu(false); }}>
       <nav class="module-rail" aria-label="功能导航">
         <div class="module-rail-primary">
           <button
-            class={`module-rail-btn ${!props.aiOpen && uiStore.assetTreeVisible() && uiStore.assetModule() === "assets" ? "active" : ""}`}
+            class={`module-rail-btn ${!props.aiOpen && uiStore.assetTreeVisible() ? "active" : ""}`}
             title={props.aiOpen || !uiStore.assetTreeVisible() ? "显示资产树" : "收起资产树"}
             aria-pressed={uiStore.assetTreeVisible()}
             onClick={() => {
               if (props.aiOpen) {
                 props.onCloseAI?.();
-                uiStore.setAssetTreeVisible(true);
-                uiStore.setAssetModule("assets");
-                return;
-              }
-              if (uiStore.assetModule() !== "assets") {
-                uiStore.setAssetModule("assets");
                 uiStore.setAssetTreeVisible(true);
                 return;
               }
@@ -602,34 +715,34 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
           <div class="module-rail-filters" role="group" aria-label="资产筛选">
             <button
-              class={`module-rail-btn ${uiStore.assetModule() === "assets" && uiStore.assetFilter() === "all" ? "active" : ""}`}
+              class={`module-rail-btn ${uiStore.assetFilter() === "all" ? "active" : ""}`}
               title="显示全部资产"
-              aria-pressed={uiStore.assetModule() === "assets" && uiStore.assetFilter() === "all"}
-              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("assets"); selectAssetFilter("all"); }}
+              aria-pressed={uiStore.assetFilter() === "all"}
+              onClick={() => { props.onCloseAI?.(); selectAssetFilter("all"); }}
             >
               <span><ColorIcon name="list" /></span><small>全部</small>
             </button>
             <button
-              class={`module-rail-btn ${uiStore.assetModule() === "assets" && uiStore.assetFilter() === "terminal" ? "active" : ""}`}
+              class={`module-rail-btn ${uiStore.assetFilter() === "terminal" ? "active" : ""}`}
               title="只看终端资产"
-              aria-pressed={uiStore.assetModule() === "assets" && uiStore.assetFilter() === "terminal"}
-              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("assets"); selectAssetFilter("terminal"); }}
+              aria-pressed={uiStore.assetFilter() === "terminal"}
+              onClick={() => { props.onCloseAI?.(); selectAssetFilter("terminal"); }}
             >
               <span><ColorIcon name="terminal" /></span><small>终端</small>
             </button>
             <button
-              class={`module-rail-btn ${uiStore.assetModule() === "assets" && uiStore.assetFilter() === "database" ? "active" : ""}`}
+              class={`module-rail-btn ${uiStore.assetFilter() === "database" ? "active" : ""}`}
               title="只看数据库资产"
-              aria-pressed={uiStore.assetModule() === "assets" && uiStore.assetFilter() === "database"}
-              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("assets"); selectAssetFilter("database"); }}
+              aria-pressed={uiStore.assetFilter() === "database"}
+              onClick={() => { props.onCloseAI?.(); selectAssetFilter("database"); }}
             >
               <span><ColorIcon name="database" /></span><small>数据库</small>
             </button>
             <button
-              class={`module-rail-btn ${uiStore.assetModule() === "api" ? "active" : ""}`}
-              title="接口调用（HTTP 请求集合）"
-              aria-pressed={uiStore.assetModule() === "api"}
-              onClick={() => { props.onCloseAI?.(); uiStore.setAssetModule("api"); }}
+              class={`module-rail-btn ${uiStore.assetFilter() === "api" ? "active" : ""}`}
+              title="只看接口请求"
+              aria-pressed={uiStore.assetFilter() === "api"}
+              onClick={() => { props.onCloseAI?.(); selectAssetFilter("api"); }}
             >
               <span><ColorIcon name="api" /></span><small>接口</small>
             </button>
@@ -645,13 +758,13 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         </div>
       </nav>
 
-      <div class="asset-sidebar" style={{ display: uiStore.assetModule() === "api" ? "none" : undefined }}>
+      <div class="asset-sidebar">
       <div class="sidebar-header">
         <strong>资产列表</strong>
         <div class="sidebar-header-actions">
           <button title="搜索" onClick={() => { setSearchOpen(true); window.setTimeout(() => document.querySelector<HTMLInputElement>(".search-input")?.focus(), 0); }}><Icon name="search" /></button>
-          <button title="新建连接" onClick={() => props.onNewConnection?.()}><Icon name="plus" /></button>
-          <button title="新建文件夹" onClick={() => props.onNewFolder?.()}><Icon name="folder" /></button>
+          <button title="新建终端连接" onClick={() => props.onNewConnection?.()}><Icon name="plus" /></button>
+          <button title="新建目录" onClick={() => props.onNewFolder?.()}><Icon name="folder" /></button>
           <button title="打开默认本地终端" onClick={() => props.onOpenLocalTerminal?.()}><Icon name="terminal" /></button>
           <button title="刷新" onClick={() => void connectionStore.loadConnections()}><Icon name="refresh" /></button>
         </div>
@@ -663,7 +776,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             <span class="search-icon"><Icon name="search" /></span>
             <input
               type="text"
-              placeholder="搜索连接..."
+              placeholder="搜索资产..."
               value={searchQuery()}
               onInput={(e) => setSearchQuery(e.currentTarget.value)}
               onKeyDown={event => { if (event.key === "Escape") { setSearchQuery(""); setSearchOpen(false); } }}
@@ -676,7 +789,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       <div class="sidebar-nav" onContextMenu={handleSidebarContextMenu}>
         <div class="nav-section">
           <div class="nav-section-title">
-            <span>连接列表</span>
+            <span>资产列表</span>
             <span class="conn-count">{displayedConnectionCount()}</span>
           </div>
 
@@ -736,6 +849,18 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                           />
                         )}
                       </For>
+                      <Show when={showApiAssets()}>
+                        <For each={apiRequestsOf(folder.id)}>
+                          {request => (
+                            <ApiAssetItem
+                              request={request}
+                              selected={apiStore.tabs().some(tab => tab.requestId === request.id && tab.id === apiStore.activeTabId())}
+                              onOpen={record => props.onOpenApiRequest?.(record)}
+                              onContextMenu={handleApiContextMenu}
+                            />
+                          )}
+                        </For>
+                      </Show>
                     </div>
                   </Show>
                 </div>
@@ -771,6 +896,18 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                 />
               )}
             </For>
+            <Show when={showApiAssets()}>
+              <For each={rootApiRequests()}>
+                {request => (
+                  <ApiAssetItem
+                    request={request}
+                    selected={apiStore.tabs().some(tab => tab.requestId === request.id && tab.id === apiStore.activeTabId())}
+                    onOpen={record => props.onOpenApiRequest?.(record)}
+                    onContextMenu={handleApiContextMenu}
+                  />
+                )}
+              </For>
+            </Show>
           </div>
         </div>
       </div>
@@ -794,12 +931,18 @@ export const Sidebar: Component<SidebarProps> = (props) => {
         />
       </Show>
 
+      <Show when={showApiContextMenu() && contextMenuApi()}>
+        <AssetContextMenu
+          x={contextMenuPos().x}
+          y={contextMenuPos().y}
+          headerActions={apiHeaderActions(contextMenuApi()!)}
+          items={apiConnectionMenuItems(contextMenuApi()!)}
+          onClose={() => setShowApiContextMenu(false)}
+        />
+      </Show>
+
       </div>
 
-      {/* 接口模块：与资产树共用同一个侧栏槽位（rail 不变，只换右侧内容） */}
-      <Show when={uiStore.assetModule() === "api"}>
-        <ApiSidebar />
-      </Show>
     </div>
   );
 };
@@ -865,3 +1008,23 @@ const ConnectionItem: Component<ConnectionItemProps> = (props) => {
     </div>
   );
 };
+
+interface ApiAssetItemProps {
+  request: ApiRequestRecord;
+  selected: boolean;
+  onOpen: (request: ApiRequestRecord) => void;
+  onContextMenu: (e: MouseEvent, request: ApiRequestRecord) => void;
+}
+
+/** 接口请求在资产树里的行：与终端、数据库连接同一结构、同一行高 */
+const ApiAssetItem: Component<ApiAssetItemProps> = (props) => (
+  <div
+    class={`connection-item ${props.selected ? "selected" : ""}`}
+    title={`${props.request.name}\n${props.request.method} ${props.request.url}`}
+    onDblClick={() => props.onOpen(props.request)}
+    onContextMenu={event => props.onContextMenu(event, props.request)}
+  >
+    <span class="conn-icon protocol-api"><ProtocolIcon kind="api" size={16} /></span>
+    <span class="conn-name">{props.request.name}</span>
+  </div>
+);

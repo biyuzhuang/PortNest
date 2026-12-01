@@ -1,6 +1,7 @@
 import { Component, For, Show, createMemo, createSignal, onMount } from "solid-js";
 import { Icon } from "../Icon";
 import { apiStore } from "../../stores/apiStore";
+import { connectionStore } from "../../stores/connectionStore";
 import { feedback } from "../../stores/feedbackStore";
 import { API_METHODS, defaultAuth, type ApiAuth, type ApiKv, type ApiMethod } from "../../utils/apiClient";
 
@@ -158,15 +159,25 @@ export const ApiNewRequestModal: Component = () => {
 
   const parsed = createMemo(() => (mode() === "curl" ? parseCurl(curl()) : null));
 
+  // 接口和终端、数据库共用资产目录，保存位置直接列同一棵目录树
   const collectionOptions = createMemo(() => {
-    const rows: Array<{ id: string | null; label: string; depth: number }> = [{ id: null, label: "未分类", depth: 0 }];
-    const walk = (parentId: string | null, depth: number) => {
-      for (const item of apiStore.childrenOf(parentId)) {
-        rows.push({ id: item.id, label: item.name, depth });
-        walk(item.id, depth + 1);
+    const rows: Array<{ id: string; label: string; depth: number }> = [{ id: "", label: "根目录", depth: 0 }];
+    const depthOf = (folderId: string): number => {
+      let depth = 0;
+      let current = connectionStore.state.folders.find(folder => folder.id === folderId);
+      const visited = new Set<string>();
+      while (current?.parentId && !visited.has(current.id)) {
+        visited.add(current.id);
+        depth += 1;
+        current = connectionStore.state.folders.find(folder => folder.id === current!.parentId);
       }
+      return depth;
     };
-    walk(null, 1);
+    for (const folder of [...connectionStore.state.folders].sort((left, right) =>
+      left.sort_order - right.sort_order || left.name.localeCompare(right.name)
+    )) {
+      rows.push({ id: folder.id, label: folder.name, depth: depthOf(folder.id) });
+    }
     return rows;
   });
 

@@ -80,10 +80,11 @@ export const ApiSettingsPage: Component = () => {
   const parsedCount = createMemo(() => envVariables().filter(row => row.key.trim()).length);
 
   return (
-    <div class="settings-page">
+    <div class="settings-page api-settings-page">
       <div class="settings-page-heading">
         <h2>接口调用</h2>
         <p>HTTP 请求默认参数与可复用变量。请求全部由本机发出，不经过云端。</p>
+        <span class="api-settings-scope">仅本机</span>
       </div>
 
       <div class="settings-grid">
@@ -144,16 +145,17 @@ export const ApiSettingsPage: Component = () => {
         <div class="settings-card">
           <div class="settings-card-title"><strong>代理与网络</strong><span>只影响接口请求，不影响 SSH / 数据库</span></div>
           <label>
-            <span><b>代理地址</b><small>留空直连，例如 http://127.0.0.1:7890</small></span>
+            <span><b>代理地址</b><small>留空直连，例如 http://127.0.0.1:7897</small></span>
             <input
+              class="api-input mono"
               value={settings().proxy}
-              placeholder="http://127.0.0.1:7890"
-              style={{ width: "220px", "font-family": "var(--font-mono)", "font-size": "11.5px" }}
-              onChange={event => update("proxy", event.currentTarget.value.trim())}
+              placeholder="http://127.0.0.1:7897"
+              style={{ width: "100%", "max-width": "260px", "font-size": "11.5px" }}
+              onInput={event => update("proxy", event.currentTarget.value)}
             />
           </label>
           <label>
-            <span><b>删除前二次确认</b><small>删除集合 / 请求时先确认</small></span>
+            <span><b>删除前二次确认</b><small>删除目录 / 请求时先确认</small></span>
             <button
               type="button"
               class={`settings-switch ${settings().confirmDelete ? "on" : ""}`}

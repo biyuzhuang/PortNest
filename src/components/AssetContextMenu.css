@@ -137,6 +137,15 @@
   margin:4px 8px;
   background:var(--line);
 }
+/* 行与二级菜单之间的 5px 空隙补一块透明热区，避免鼠标穿过时菜单闪退 */
+.hexhub-context-row.has-submenu::after {
+  content:"";
+  position:absolute;
+  top:0;
+  right:-6px;
+  width:6px;
+  height:100%;
+}
 .hexhub-context-submenu {
   position:absolute;
   top:-5px;

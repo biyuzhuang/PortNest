@@ -78,6 +78,12 @@
   border-radius: var(--r-sm);
 }
 
+.connect-protocol-card-icon.protocol-api,
+.connect-modal-protocol-icon.protocol-api {
+  color: var(--pn-violet);
+  background: color-mix(in srgb, var(--pn-violet) 12%, var(--ui-surface));
+}
+
 .connect-protocol-card-icon svg { width: 15px; height: 15px; }
 .connect-protocol-card-copy strong { font-size: var(--fs-12); }
 .connect-protocol-card-copy small { font-size: var(--fs-10); }

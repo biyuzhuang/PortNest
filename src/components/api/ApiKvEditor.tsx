@@ -1,4 +1,4 @@
-import { Component, For, Show } from "solid-js";
+import { Component, Index, Show } from "solid-js";
 import { Icon } from "../Icon";
 import type { ApiKv } from "../../utils/apiClient";
 
@@ -38,45 +38,45 @@ export const ApiKvEditor: Component<Props> = (props) => {
         <div class="api-kv-cell">{props.valuePlaceholder ?? "值"}</div>
         <div class="api-kv-cell" />
       </div>
-      <For each={rows()}>
+      <Index each={rows()}>
         {(row, index) => (
-          <div class="api-kv-row" classList={{ "is-off": props.toggleable !== false && !row.enabled }}>
+          <div class="api-kv-row" classList={{ "is-off": props.toggleable !== false && !row().enabled }}>
             <div class="api-kv-cell api-kv-check">
               <Show when={props.toggleable !== false}>
                 <input
                   type="checkbox"
-                  checked={row.enabled}
+                  checked={row().enabled}
                   aria-label="启用该行"
-                  onChange={event => update(index(), { enabled: event.currentTarget.checked })}
+                  onChange={event => update(index, { enabled: event.currentTarget.checked })}
                 />
               </Show>
             </div>
             <div class="api-kv-cell">
               <input
-                class="api-kv-input"
-                value={row.key}
+                class="api-kv-input field-flush"
+                value={row().key}
                 placeholder={props.keyPlaceholder === "变量名" ? "变量名" : "键"}
                 spellcheck={false}
-                onInput={event => update(index(), { key: event.currentTarget.value })}
+                onInput={event => update(index, { key: event.currentTarget.value })}
               />
             </div>
             <div class="api-kv-cell">
               <input
-                class="api-kv-input"
-                value={row.value}
-                placeholder={row.secret ? "已隐藏，点击修改" : "值，可用 {{变量}}"}
+                class="api-kv-input field-flush"
+                value={row().value}
+                placeholder={row().secret ? "已隐藏，点击修改" : "值，可用 {{变量}}"}
                 spellcheck={false}
-                onInput={event => update(index(), { value: event.currentTarget.value })}
+                onInput={event => update(index, { value: event.currentTarget.value })}
               />
             </div>
             <div class="api-kv-cell">
-              <button class="api-kv-del" title="删除该行" aria-label="删除该行" onClick={() => remove(index())}>
+              <button class="api-kv-del" title="删除该行" aria-label="删除该行" onClick={() => remove(index)}>
                 <Icon name="close" size={12} />
               </button>
             </div>
           </div>
         )}
-      </For>
+      </Index>
       <button class="api-kv-add" onClick={append}>
         <Icon name="plus" size={12} />
         添加一行

@@ -339,6 +339,7 @@
 .asset-terminal-icon.protocol-highgo { color: var(--info); background: color-mix(in srgb, var(--info) 12%, transparent); }
 .asset-terminal-icon.protocol-rdp,
 .asset-terminal-icon.protocol-sftp { color: var(--warning); background: color-mix(in srgb, var(--warning) 12%, transparent); }
+.asset-terminal-icon.protocol-api { color: var(--pn-violet); background: color-mix(in srgb, var(--pn-violet) 12%, transparent); }
 
 .asset-mono {
   overflow: hidden;

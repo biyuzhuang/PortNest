@@ -256,6 +256,7 @@
 .conn-icon.protocol-highgo { color: var(--info); }
 .conn-icon.protocol-rdp,
 .conn-icon.protocol-sftp { color: var(--warning); }
+.conn-icon.protocol-api { color: var(--pn-violet); }
 
 .folder-name,
 .conn-name {

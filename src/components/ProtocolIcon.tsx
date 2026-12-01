@@ -15,6 +15,7 @@ function iconFor(kind: string): ColorIconName {
   if (kind === "highgo") return "highgo";
   if (kind === "local") return "local";
   if (kind === "docker") return "docker";
+  if (kind === "api") return "api";
   // 只区分「数据库 / 终端」两类的老调用点，统一落到通用数据库圆柱
   if (kind === "database") return "database";
   return "ssh";

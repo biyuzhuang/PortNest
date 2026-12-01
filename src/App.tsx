@@ -8,7 +8,7 @@ import { RightPanel } from "./components/RightPanel";
 import { ServerOverview } from "./components/ServerOverview";
 import { readTerminalSelection, readTerminalTranscript, refitTerminal } from "./components/TerminalView";
 import { getOverviewSettings } from "./stores/dashboardStore";
-import { ConnectionForm } from "./components/ConnectionForm";
+import { ConnectionForm, type ApiRequestSeed } from "./components/ConnectionForm";
 import { TerminalView } from "./components/TerminalView";
 import { AssetList } from "./components/AssetList";
 import { SessionImportExport } from "./components/SessionImportExport";
@@ -21,7 +21,6 @@ import { AIAssistant, type AssistantMode } from "./components/AIAssistant";
 import { DatabaseWorkspace } from "./components/DatabaseWorkspace";
 import { ApiWorkspace } from "./components/api/ApiWorkspace";
 import { ApiNewRequestModal } from "./components/api/ApiNewRequestModal";
-import { ApiEmptyState } from "./components/api/ApiEmptyState";
 import { AssetContextMenu } from "./components/AssetContextMenu";
 import { apiStore } from "./stores/apiStore";
 import { ProtocolIcon } from "./components/ProtocolIcon";
@@ -37,6 +36,7 @@ import { uiStore } from "./stores/uiStore";
 import { aiContextStore } from "./stores/aiContextStore";
 import { feedback } from "./stores/feedbackStore";
 import { api, isDatabaseProtocol, parseLocalProfile, ProtocolInfo, SshApiError, type ConnectionRecord, type ConnectionConfig, type TunnelRuntimeInfo } from "./utils/api";
+import type { ApiRequestRecord } from "./utils/apiClient";
 import { sftpChannels } from "./utils/sftpChannels";
 import { positionMenuAtPointer } from "./utils/menuPlacement";
 import "./App.css";
@@ -64,6 +64,7 @@ const App: Component = () => {
   const [editingConnection, setEditingConnection] = createSignal<ConnectionConfig | null>(null);
   const [newConnectionDefaultFolderId, setNewConnectionDefaultFolderId] = createSignal<string | undefined>(undefined);
   const [newConnectionDefaultProtocol, setNewConnectionDefaultProtocol] = createSignal<string>("ssh");
+  const [newApiCollectionId, setNewApiCollectionId] = createSignal<string | undefined>(undefined);
   const [protocols, setProtocols] = createSignal<ProtocolInfo[]>([]);
   const sessions = sessionStore.sessions;
   const setSessions = sessionStore.setSessions;
@@ -267,8 +268,6 @@ const App: Component = () => {
   const apiTabs = apiStore.tabs;
   const activeApiTab = apiStore.activeTab;
   const apiActive = () => Boolean(activeApiTab());
-  /** 侧栏停在「接口」但还没打开任何请求：主区显示接口空态，而不是上一次的 SSH 屏幕 */
-  const apiModuleIdle = () => uiStore.assetModule() === "api" && !apiActive();
 
   // Single source for the human status label used by the status bar.
   const sessionStatusLabel = (session: SessionTab) => {
@@ -309,7 +308,7 @@ const App: Component = () => {
   });
   const showRightPanel = () => {
     const session = activeSession();
-    if (apiActive() || apiModuleIdle()) return false;
+    if (apiActive()) return false;
     return !assetListActive() && session?.connection.protocol === "ssh";
   };
 
@@ -426,7 +425,7 @@ const App: Component = () => {
   });
   onCleanup(() => window.removeEventListener("keydown", handleGlobalKeyDown));
 
-  // 接口集合在启动时就拉一次，环境名称与变量数在状态栏、侧栏都能直接显示
+  // 接口目录与请求在启动时就拉一次，环境名称与变量数在状态栏、工作区都能直接显示
   onMount(() => {
     void apiStore.load().catch(() => undefined);
   });
@@ -1009,10 +1008,29 @@ const App: Component = () => {
   };
 
   const handleNewConnection = (folderId?: string, protocol?: string) => {
+    // 接口请求与 SSH / 数据库共用同一个新建窗口，只是默认选中的协议不同
     setNewConnectionDefaultFolderId(folderId);
-    setNewConnectionDefaultProtocol(protocol || (uiStore.assetFilter() === "database" ? "mysql" : "ssh"));
+    setNewConnectionDefaultProtocol(protocol || "ssh");
+    if (protocol !== "api") setNewApiCollectionId(undefined);
     setEditingConnection(null);
     setShowForm(true);
+    if (protocol === "api") void apiStore.load(true).catch(() => undefined);
+  };
+
+  /** 从资产树 / 资产列表新建请求：带入当前目录，仍走共享新建窗口 */
+  const handleNewApiRequest = (collectionId?: string) => {
+    setNewApiCollectionId(collectionId);
+    handleNewConnection(undefined, "api");
+  };
+
+  /** 打开接口请求：已有标签就激活，否则新建工作区标签 */
+  const handleOpenApiRequest = (record: ApiRequestRecord) => {
+    const existing = apiStore.tabs().find(tab => tab.requestId === record.id);
+    if (existing) {
+      apiStore.setActiveTabId(existing.id);
+      return;
+    }
+    apiStore.openSaved(record);
   };
 
   const handleEdit = async (conn: ConnectionRecord) => {
@@ -1041,6 +1059,25 @@ const App: Component = () => {
       console.error("Save connection error:", e);
       feedback.error("保存连接失败: " + e);
       throw e;
+    }
+  };
+
+  /** 共享新建窗口里保存接口请求：直接落地为请求标签并打开 */
+  const handleSaveApiRequest = async (seed: ApiRequestSeed, mode: "save" | "save-connect" = "save") => {
+    try {
+      const tab = apiStore.openDraft({
+        name: seed.name,
+        method: seed.method,
+        url: seed.url,
+        collectionId: seed.collectionId,
+      });
+      setShowForm(false);
+      setEditingConnection(null);
+      await apiStore.saveTab(tab.id);
+      feedback.success(mode === "save-connect" ? "请求已保存并打开" : "请求已保存");
+    } catch (error) {
+      feedback.error("保存请求失败：" + String(error instanceof Error ? error.message : error));
+      throw error;
     }
   };
 
@@ -1213,7 +1250,7 @@ const App: Component = () => {
               <div class="app-menu-dropdown">
                 <button class="app-menu-item" onClick={() => { setShowAppMenu(false); handleNewConnection(); }}>
                   <span class="app-menu-icon"><Icon name="plus" size={14} /></span>
-                  <span class="app-menu-label">新建连接</span>
+                  <span class="app-menu-label">新建终端连接</span>
                   <span class="app-menu-shortcut">Ctrl+N</span>
                 </button>
                 <button class="app-menu-item" onClick={() => { setShowAppMenu(false); setQuickQuery(""); setShowQuickSwitcher(true); }}>
@@ -1281,6 +1318,8 @@ const App: Component = () => {
         onCloseAI={() => setShowAIAssistant(false)}
         onOpenTransfer={() => setShowSessionTransfer(true)}
         onNewConnection={handleNewConnection}
+        onNewApiRequest={handleNewApiRequest}
+        onOpenApiRequest={handleOpenApiRequest}
         onNewFolder={handleNewFolder}
         onCopyConnection={handleCopyConnection}
         onOpenLocalTerminal={openQuickLocalTerminal}
@@ -1290,7 +1329,7 @@ const App: Component = () => {
 
       <Show when={sessions().length === 0 && apiTabs().length === 0}>
         <main class="main-content">
-          <Show when={uiStore.assetModule() === "api"} fallback={<AssetList
+          <AssetList
             onConnect={handleConnect}
             onEdit={handleEdit}
             onCopy={handleCopyConnection}
@@ -1299,9 +1338,8 @@ const App: Component = () => {
             onNewConnection={handleNewConnection}
             onNewFolder={() => handleNewFolder()}
             onOpenTransfer={() => setShowSessionTransfer(true)}
-          />}>
-            <ApiEmptyState />
-          </Show>
+            onOpenApiRequest={handleOpenApiRequest}
+          />
         </main>
       </Show>
 
@@ -1450,14 +1488,14 @@ const App: Component = () => {
                 <button
                   class="session-action-btn"
                   title="新建请求"
-                  onClick={() => apiStore.openNewRequestDialog(null, "manual")}
+                  onClick={() => handleNewApiRequest(uiStore.selectedAssetFolderId() ?? undefined)}
                 >
                   <Icon name="plus" size={13} />
                   <span>新建请求</span>
                 </button>
                 <button
                   class="session-action-btn"
-                  title={activeApiTab()!.requestId ? "保存到集合（Ctrl+S）" : "保存为新请求"}
+                  title={activeApiTab()!.requestId ? "保存到目录（Ctrl+S）" : "保存为新请求"}
                   onClick={() => {
                     const tab = activeApiTab();
                     if (!tab) return;
@@ -1543,6 +1581,7 @@ const App: Component = () => {
                 onNewConnection={handleNewConnection}
                 onNewFolder={() => handleNewFolder()}
                 onOpenTransfer={() => setShowSessionTransfer(true)}
+                onOpenApiRequest={handleOpenApiRequest}
               />
             </div>
           </Show>
@@ -1559,12 +1598,12 @@ const App: Component = () => {
             <For each={sessions()}>
               {(session) => {
                 const sessionActive = createMemo(() => activeSessionId() === session.id);
-                const sessionVisible = createMemo(() => sessionActive() && !assetListActive() && !apiActive() && !apiModuleIdle());
+                const sessionVisible = createMemo(() => sessionActive() && !assetListActive() && !apiActive());
                 return (
                   <div
                     class="session-content-wrapper"
                     style={{
-                      display: sessionActive() && !apiActive() && !apiModuleIdle() ? "flex" : "none",
+                      display: sessionActive() && !apiActive() && !assetListActive() ? "flex" : "none",
                       position: "absolute",
                       inset: 0,
                       width: "100%",
@@ -1607,14 +1646,6 @@ const App: Component = () => {
                 );
               }}
             </For>
-            <Show when={apiModuleIdle()}>
-              <div
-                class="session-content-wrapper"
-                style={{ display: "flex", position: "absolute", inset: 0, width: "100%", height: "100%" }}
-              >
-                <ApiEmptyState />
-              </div>
-            </Show>
             {/* 接口工作区：与 SSH / 数据库会话共用同一块内容区，切换标签即切换内容 */}
             <Show keyed when={apiActive() && !assetListActive() ? activeApiTab()!.id : null}>
               {tabId => (
@@ -1713,9 +1744,11 @@ const App: Component = () => {
           connection={editingConnection() || undefined}
           protocols={protocols()}
           onSave={handleSave}
+          onSaveApiRequest={handleSaveApiRequest}
           onCancel={handleCancel}
           defaultFolderId={newConnectionDefaultFolderId()}
           defaultProtocol={newConnectionDefaultProtocol()}
+          defaultApiCollectionId={newApiCollectionId()}
         />
       </Show>
 
@@ -1874,7 +1907,7 @@ const App: Component = () => {
                 <div class="quick-switcher-empty">
                   <Icon name="search" size={18} />
                   <p>没有匹配的连接</p>
-                  <small>换个关键词，或按 Ctrl+N 新建连接</small>
+                  <small>换个关键词，或按 Ctrl+N 新建终端连接</small>
                 </div>
               </Show>
             </div>
@@ -1891,11 +1924,11 @@ const App: Component = () => {
 
       <footer class="app-statusbar">
         {/* 接口标签：状态栏换成「方法 / 环境 / 上次结果」，与终端状态栏同一位置 */}
-        <Show when={apiActive() || apiModuleIdle()}>
+        <Show when={apiActive()}>
           <span class="app-statusbar-item">
             <span class="status-dot online" />
             {activeApiTab()?.sending ? "发送中" : "接口就绪"}
-            <b>{activeApiTab()?.name || (apiModuleIdle() ? "未打开请求" : "未命名请求")}</b>
+            <b>{activeApiTab()?.name || "未命名请求"}</b>
           </span>
           <span class="app-statusbar-item mono">
             {activeApiTab() ? `${activeApiTab()!.method} ${activeApiTab()!.url || "尚未填写地址"}` : "HTTPS / REST"}
@@ -1912,7 +1945,7 @@ const App: Component = () => {
           <span class="app-statusbar-item">{apiTabs().length} 个接口标签</span>
           <span class="app-statusbar-item mono">v{appVersion()}</span>
         </Show>
-        <Show when={!apiActive() && !apiModuleIdle()}>
+        <Show when={!apiActive()}>
         <span class="app-statusbar-item">
           <span class={`status-dot ${activeSession() ? `status-${activeSession()!.status}` : "online"}`} />
           {activeSession() ? sessionStatusLabel(activeSession()!) : "就绪"}

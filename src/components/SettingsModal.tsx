@@ -1376,7 +1376,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             <PlaceholderSettingsPage title="快捷键 · 基础" description="应用全局操作快捷键。" readOnly note="以下为当前版本实际快捷键，暂不支持自定义。" sections={[
               { title: "全局快捷键", groups: [[
                 { label: "快速切换", value: "Ctrl+K" },
-                { label: "新建连接", value: "Ctrl+N" },
+                { label: "新建终端连接", value: "Ctrl+N" },
                 { label: "关闭当前标签", value: "Ctrl+W", hint: "输入框内不触发" },
                 { label: "恢复关闭的标签", value: "Ctrl+Shift+T" },
                 { label: "切换会话", value: "Ctrl+Tab / Ctrl+Shift+Tab" },

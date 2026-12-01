@@ -356,6 +356,31 @@ impl Database {
         )
         .map_err(|e| Error::StorageError(format!("创建接口请求索引失败: {}", e)))?;
 
+        // 接口目录并入统一资产目录：保留原 id，已有请求的 collection_id 继续指向有效目录。
+        // 接口和终端、数据库从此共用同一棵资产树与同一套筛选。
+        // 只做一次：用户之后删除目录时，不会因为下次启动又从 api_collections 恢复回来。
+        let api_dirs_merged: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM schema_migrations WHERE version = 2",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap_or(0);
+        if api_dirs_merged == 0 {
+            conn.execute(
+                "INSERT OR IGNORE INTO folders (id, name, parent_id, sort_order, created_at)
+                 SELECT id, name, parent_id, sort_order, created_at FROM api_collections",
+                [],
+            )
+            .map_err(|e| Error::StorageError(format!("合并接口目录失败: {}", e)))?;
+            conn.execute(
+                "INSERT OR IGNORE INTO schema_migrations (version, name, applied_at)
+                 VALUES (2, 'api_directories_to_folders', ?1)",
+                params![chrono::Utc::now().timestamp()],
+            )
+            .map_err(|e| Error::StorageError(format!("记录数据库迁移失败: {}", e)))?;
+        }
+
         conn.execute(
             "CREATE TABLE IF NOT EXISTS api_environments (
                 id TEXT PRIMARY KEY,
@@ -1102,6 +1127,12 @@ impl Database {
             params![parent_id, id],
         )
         .map_err(|e| Error::StorageError(format!("移动文件夹内连接失败: {}", e)))?;
+        // 接口请求和连接一样，删除目录时上移到父目录，避免请求变成孤儿
+        tx.execute(
+            "UPDATE api_requests SET collection_id = ?1 WHERE collection_id = ?2",
+            params![parent_id, id],
+        )
+        .map_err(|e| Error::StorageError(format!("移动目录内接口请求失败: {}", e)))?;
         tx.execute(
             "UPDATE folders SET parent_id = ?1 WHERE parent_id = ?2",
             params![parent_id, id],
