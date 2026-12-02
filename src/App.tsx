@@ -1025,6 +1025,9 @@ const App: Component = () => {
 
   /** 打开接口请求：已有标签就激活，否则新建工作区标签 */
   const handleOpenApiRequest = (record: ApiRequestRecord) => {
+    // 从资产树 / 资产列表右键打开时要切回工作区，否则标签虽已激活，
+    // 主区还停在资产列表上，看起来就像「点击没反应」。
+    setAssetListActive(false);
     const existing = apiStore.tabs().find(tab => tab.requestId === record.id);
     if (existing) {
       apiStore.setActiveTabId(existing.id);

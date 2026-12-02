@@ -49,6 +49,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   const [dragOverRoot, setDragOverRoot] = createSignal(false);
   const [draggingConnectionId, setDraggingConnectionId] = createSignal<string | null>(null);
   const [draggingFolderId, setDraggingFolderId] = createSignal<string | null>(null);
+  const [draggingApiId, setDraggingApiId] = createSignal<string | null>(null);
   type FolderDropMode = "inside" | "before" | "after";
   const [folderDropTarget, setFolderDropTarget] = createSignal<{ folderId: string | null; mode: FolderDropMode } | null>(null);
   const [contextMenuFolder, setContextMenuFolder] = createSignal<ConnectionFolder | null>(null);
@@ -71,31 +72,30 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     });
   };
 
-  const handleDragStarted = (connectionId: string) => {
-    setDraggingConnectionId(connectionId);
-    setShowContextMenu(false);
-    setShowFolderMenu(false);
-  };
-
   const handleDragEnded = () => {
     setDraggingConnectionId(null);
     setDraggingFolderId(null);
+    setDraggingApiId(null);
     setDragOverFolderId(null);
     setDragOverRoot(false);
   };
 
-  type DragAsset = { kind: "connection" | "folder"; id: string };
+  type DragAsset = { kind: "connection" | "folder" | "api"; id: string };
 
   const getDraggedAsset = (event: DragEvent): DragAsset | null => {
     const connectionId = event.dataTransfer?.getData("application/x-portnest-connection");
     if (connectionId) return { kind: "connection", id: connectionId };
     const folderId = event.dataTransfer?.getData("application/x-portnest-folder");
     if (folderId) return { kind: "folder", id: folderId };
+    const apiId = event.dataTransfer?.getData("application/x-portnest-api");
+    if (apiId) return { kind: "api", id: apiId };
     const fallback = event.dataTransfer?.getData("text/plain") || "";
     if (fallback.startsWith("folder:")) return { kind: "folder", id: fallback.slice(7) };
     if (fallback.startsWith("connection:")) return { kind: "connection", id: fallback.slice(11) };
+    if (fallback.startsWith("api:")) return { kind: "api", id: fallback.slice(4) };
     if (draggingFolderId()) return { kind: "folder", id: draggingFolderId()! };
     if (draggingConnectionId()) return { kind: "connection", id: draggingConnectionId()! };
+    if (draggingApiId()) return { kind: "api", id: draggingApiId()! };
     return null;
   };
 
@@ -231,6 +231,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     if (!asset) return;
     if (asset.kind === "connection") {
       persistConnectionMove(asset.id, folderId);
+    } else if (asset.kind === "api") {
+      void apiStore.placeRequest(asset.id, folderId);
     } else {
       persistFolderMove(asset.id, folderId);
     }
@@ -249,6 +251,12 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       setExpandedFolders(previous => new Set(previous).add(folder.id));
       return;
     }
+    // 接口请求只能放进目录，不参与目录的排序
+    if (asset.kind === "api") {
+      void apiStore.placeRequest(asset.id, folder.id);
+      setExpandedFolders(previous => new Set(previous).add(folder.id));
+      return;
+    }
     if (ratio < 0.3) {
       persistFolderMove(asset.id, folder.parentId, folder.id, false);
     } else if (ratio > 0.7) {
@@ -257,17 +265,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       persistFolderMove(asset.id, folder.id);
       setExpandedFolders(previous => new Set(previous).add(folder.id));
     }
-  };
-
-  const handleConnectionDrop = (event: DragEvent, target: ConnectionRecord) => {
-    event.preventDefault();
-    event.stopPropagation();
-    const asset = getDraggedAsset(event);
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const after = event.clientY > rect.top + rect.height / 2;
-    handleDragEnded();
-    if (!asset || asset.kind !== "connection" || asset.id === target.id) return;
-    persistConnectionMove(asset.id, target.folder_id ?? null, target.id, after);
   };
 
   const handleDropZoneLeave = (event: DragEvent, folderId: string | null) => {
@@ -432,6 +429,147 @@ export const Sidebar: Component<SidebarProps> = (props) => {
     folderDropCleanup?.();
     clearFolderExpandTimer();
   });
+
+  /* ---------- 资产行拖拽（连接 / 接口请求） ----------
+   * WebView2 里原生 HTML5 draggable 不可靠（鼠标会变成禁止符号），
+   * 文件夹早已改用 pointer 事件实现；资产行同样复用这套机制，
+   * 保证拖到哪里都能拿到不变的落点判定。 */
+
+  type AssetRef = { kind: "connection" | "api"; id: string };
+  type AssetDrop =
+    | { type: "folder"; folderId: string | null }
+    | { type: "asset"; kind: "connection" | "api"; id: string; after: boolean };
+
+  const [assetDropHint, setAssetDropHint] = createSignal<{ id: string; after: boolean } | null>(null);
+  let assetDragCleanup: (() => void) | undefined;
+
+  const resolveAssetDropTarget = (clientX: number, clientY: number, dragged: AssetRef): AssetDrop | null => {
+    const element = document.elementFromPoint(clientX, clientY) as HTMLElement | null;
+    const row = element?.closest<HTMLElement>("[data-asset-kind]");
+    if (row?.dataset.assetId) {
+      const kind = row.dataset.assetKind as "connection" | "api";
+      const id = row.dataset.assetId;
+      if (kind === dragged.kind && id === dragged.id) return null;
+      const rect = row.getBoundingClientRect();
+      return { type: "asset", kind, id, after: clientY > rect.top + rect.height / 2 };
+    }
+    const header = element?.closest<HTMLElement>(".folder-header[data-folder-id]");
+    if (header?.dataset.folderId) {
+      return { type: "folder", folderId: header.dataset.folderId };
+    }
+    const children = element?.closest<HTMLElement>(".folder-children[data-folder-id]");
+    if (children?.dataset.folderId) {
+      return { type: "folder", folderId: children.dataset.folderId };
+    }
+    if (element?.closest(".connection-list, .sidebar-nav")) {
+      return { type: "folder", folderId: null };
+    }
+    return null;
+  };
+
+  /** 目标行所在目录：跨类型拖动时只能落到它的目录里，不能插进另一种资产之间 */
+  const folderOfAsset = (drop: { kind: "connection" | "api"; id: string }) =>
+    drop.kind === "connection"
+      ? state.connections.find(item => item.id === drop.id)?.folder_id ?? null
+      : apiStore.requests().find(item => item.id === drop.id)?.collection_id ?? null;
+
+  const applyAssetDrop = (dragged: AssetRef, drop: AssetDrop | null) => {
+    if (!drop) return;
+    if (dragged.kind === "connection") {
+      if (drop.type === "folder") {
+        persistConnectionMove(dragged.id, drop.folderId);
+        return;
+      }
+      const folderId = folderOfAsset(drop);
+      persistConnectionMove(
+        dragged.id,
+        folderId,
+        drop.kind === "connection" ? drop.id : undefined,
+        drop.after,
+      );
+      return;
+    }
+    if (drop.type === "folder") {
+      void apiStore.placeRequest(dragged.id, drop.folderId);
+      return;
+    }
+    const folderId = folderOfAsset(drop);
+    const siblings = apiRequestsOf(folderId).filter(item => item.id !== dragged.id);
+    if (drop.kind === "api") {
+      const targetIndex = siblings.findIndex(item => item.id === drop.id);
+      const index = targetIndex < 0 ? siblings.length : targetIndex + (drop.after ? 1 : 0);
+      void apiStore.placeRequest(dragged.id, folderId, index);
+    } else {
+      void apiStore.placeRequest(dragged.id, folderId);
+    }
+  };
+
+  const beginAssetPointerDrag = (event: PointerEvent, asset: AssetRef) => {
+    if (event.button !== 0) return;
+    if ((event.target as HTMLElement | null)?.closest(".folder-toggle")) return;
+    const startX = event.clientX;
+    const startY = event.clientY;
+    let active = false;
+
+    const cleanup = () => {
+      window.removeEventListener("pointermove", handlePointerMove);
+      window.removeEventListener("pointerup", handlePointerUp);
+      window.removeEventListener("pointercancel", handlePointerCancel);
+      window.removeEventListener("keydown", handlePointerKey);
+      clearFolderExpandTimer();
+      setDraggingConnectionId(null);
+      setDraggingApiId(null);
+      setDragOverFolderId(null);
+      setDragOverRoot(false);
+      setAssetDropHint(null);
+      document.body.style.cursor = "";
+      document.body.style.userSelect = "";
+      assetDragCleanup = undefined;
+    };
+
+    const handlePointerMove = (moveEvent: PointerEvent) => {
+      if (moveEvent.pointerId !== event.pointerId) return;
+      if (!active) {
+        if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) < 5) return;
+        active = true;
+        if (asset.kind === "connection") setDraggingConnectionId(asset.id);
+        else setDraggingApiId(asset.id);
+        document.body.style.cursor = "grabbing";
+        document.body.style.userSelect = "none";
+      }
+      moveEvent.preventDefault();
+      const drop = resolveAssetDropTarget(moveEvent.clientX, moveEvent.clientY, asset);
+      setDragOverFolderId(drop?.type === "folder" ? drop.folderId : null);
+      setDragOverRoot(drop?.type === "folder" && drop.folderId === null);
+      setAssetDropHint(drop?.type === "asset" ? { id: drop.id, after: drop.after } : null);
+      scheduleFolderExpand(drop?.type === "folder" ? drop.folderId : null);
+      autoScrollSidebar(moveEvent.clientY);
+    };
+
+    const handlePointerUp = (upEvent: PointerEvent) => {
+      if (upEvent.pointerId !== event.pointerId) return;
+      const drop = active ? resolveAssetDropTarget(upEvent.clientX, upEvent.clientY, asset) : null;
+      cleanup();
+      if (active) applyAssetDrop(asset, drop);
+    };
+
+    const handlePointerCancel = (cancelEvent: PointerEvent) => {
+      if (cancelEvent.pointerId !== event.pointerId) return;
+      cleanup();
+    };
+
+    const handlePointerKey = (keyEvent: KeyboardEvent) => {
+      if (keyEvent.key === "Escape") cleanup();
+    };
+
+    window.addEventListener("pointermove", handlePointerMove, { passive: false });
+    window.addEventListener("pointerup", handlePointerUp);
+    window.addEventListener("pointercancel", handlePointerCancel);
+    window.addEventListener("keydown", handlePointerKey);
+    assetDragCleanup = cleanup;
+  };
+
+  onCleanup(() => assetDragCleanup?.());
 
   const filteredConnections = createMemo(() => {
     const query = searchQuery().toLowerCase();
@@ -843,9 +981,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                             onConnect={props.onConnect}
                             onContextMenu={handleContextMenu}
                             dragging={draggingConnectionId() === conn.id}
-                            onDragStarted={handleDragStarted}
-                            onDragEnded={handleDragEnded}
-                            onDropAsset={handleConnectionDrop}
+                            onPointerDown={(event, item) => beginAssetPointerDrag(event, { kind: "connection", id: item.id })}
+                            dropHint={assetDropHint()?.id === conn.id ? (assetDropHint()!.after ? "after" : "before") : null}
                           />
                         )}
                       </For>
@@ -857,6 +994,9 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                               selected={apiStore.tabs().some(tab => tab.requestId === request.id && tab.id === apiStore.activeTabId())}
                               onOpen={record => props.onOpenApiRequest?.(record)}
                               onContextMenu={handleApiContextMenu}
+                              dragging={draggingApiId() === request.id}
+                              onPointerDown={(event, item) => beginAssetPointerDrag(event, { kind: "api", id: item.id })}
+                              dropHint={assetDropHint()?.id === request.id ? (assetDropHint()!.after ? "after" : "before") : null}
                             />
                           )}
                         </For>
@@ -879,6 +1019,9 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             <Show when={state.connections.find(connection => connection.id === draggingConnectionId())?.folder_id}>
               <div class="root-drop-hint">拖到这里移出文件夹</div>
             </Show>
+            <Show when={draggingApiId() && apiStore.requests().find(item => item.id === draggingApiId())?.collection_id}>
+              <div class="root-drop-hint">拖到这里移出目录</div>
+            </Show>
             <Show when={draggingFolderId() && folderDropTarget()?.folderId === null}>
               <div class="root-drop-hint">松开以移动到根目录</div>
             </Show>
@@ -890,9 +1033,8 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                   onConnect={props.onConnect}
                   onContextMenu={handleContextMenu}
                   dragging={draggingConnectionId() === conn.id}
-                  onDragStarted={handleDragStarted}
-                  onDragEnded={handleDragEnded}
-                  onDropAsset={handleConnectionDrop}
+                  onPointerDown={(event, item) => beginAssetPointerDrag(event, { kind: "connection", id: item.id })}
+                  dropHint={assetDropHint()?.id === conn.id ? (assetDropHint()!.after ? "after" : "before") : null}
                 />
               )}
             </For>
@@ -904,6 +1046,9 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                     selected={apiStore.tabs().some(tab => tab.requestId === request.id && tab.id === apiStore.activeTabId())}
                     onOpen={record => props.onOpenApiRequest?.(record)}
                     onContextMenu={handleApiContextMenu}
+                    dragging={draggingApiId() === request.id}
+                    onPointerDown={(event, item) => beginAssetPointerDrag(event, { kind: "api", id: item.id })}
+                    dropHint={assetDropHint()?.id === request.id ? (assetDropHint()!.after ? "after" : "before") : null}
                   />
                 )}
               </For>
@@ -953,29 +1098,12 @@ interface ConnectionItemProps {
   onConnect: (conn: ConnectionRecord) => void;
   onContextMenu: (e: MouseEvent, conn: ConnectionRecord) => void;
   dragging: boolean;
-  onDragStarted: (connectionId: string) => void;
-  onDragEnded: () => void;
-  onDropAsset: (event: DragEvent, connection: ConnectionRecord) => void;
+  onPointerDown: (event: PointerEvent, conn: ConnectionRecord) => void;
+  dropHint: "before" | "after" | null;
   builtin?: boolean;
 }
 
 const ConnectionItem: Component<ConnectionItemProps> = (props) => {
-  const handleDragStart = (e: DragEvent) => {
-    if (e.dataTransfer) {
-      // 同时写 connectionId 和 text/plain 两种 MIME，
-      // 避免部分浏览器/WKWebView 只接受 text/plain 导致 dropEffect 失效。
-      // effectAllowed 设为 all 以兼容更多场景。
-      e.dataTransfer.setData("application/x-portnest-connection", props.conn.id);
-      e.dataTransfer.setData("text/plain", `connection:${props.conn.id}`);
-      e.dataTransfer.effectAllowed = "all";
-    }
-    props.onDragStarted(props.conn.id);
-  };
-
-  const handleDragEnd = () => {
-    props.onDragEnded();
-  };
-
   const connectionSummary = props.conn.protocol === "local"
     ? props.conn.name
     : `${props.conn.username ? `${props.conn.username}@` : ""}${props.conn.host}:${props.conn.port}`;
@@ -983,21 +1111,15 @@ const ConnectionItem: Component<ConnectionItemProps> = (props) => {
   return (
     <div
       class={`connection-item ${props.selected ? "selected" : ""} ${props.builtin ? "builtin" : ""} ${props.dragging ? "dragging" : ""}`}
-      classList={{ "has-color": Boolean(props.conn.color) }}
+      classList={{
+        "has-color": Boolean(props.conn.color),
+        "drop-before": props.dropHint === "before",
+        "drop-after": props.dropHint === "after",
+      }}
       style={props.conn.color ? { "--connection-color": props.conn.color } : undefined}
-      draggable={true}
-      onDragStart={handleDragStart}
-      onDragEnd={handleDragEnd}
-      onDragEnter={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-      }}
-      onDragOver={(event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
-      }}
-      onDrop={(event) => props.onDropAsset(event, props.conn)}
+      data-asset-kind="connection"
+      data-asset-id={props.conn.id}
+      onPointerDown={event => props.onPointerDown(event, props.conn)}
       onDblClick={() => props.onConnect(props.conn)}
       onContextMenu={(e) => props.onContextMenu(e, props.conn)}
     >
@@ -1014,13 +1136,20 @@ interface ApiAssetItemProps {
   selected: boolean;
   onOpen: (request: ApiRequestRecord) => void;
   onContextMenu: (e: MouseEvent, request: ApiRequestRecord) => void;
+  dragging: boolean;
+  onPointerDown: (event: PointerEvent, request: ApiRequestRecord) => void;
+  dropHint: "before" | "after" | null;
 }
 
-/** 接口请求在资产树里的行：与终端、数据库连接同一结构、同一行高 */
+/** 接口请求在资产树里的行：与终端、数据库连接同一结构、同一行高、同一套指针拖拽 */
 const ApiAssetItem: Component<ApiAssetItemProps> = (props) => (
   <div
-    class={`connection-item ${props.selected ? "selected" : ""}`}
+    class={`connection-item ${props.selected ? "selected" : ""} ${props.dragging ? "dragging" : ""}`}
+    classList={{ "drop-before": props.dropHint === "before", "drop-after": props.dropHint === "after" }}
     title={`${props.request.name}\n${props.request.method} ${props.request.url}`}
+    data-asset-kind="api"
+    data-asset-id={props.request.id}
+    onPointerDown={event => props.onPointerDown(event, props.request)}
     onDblClick={() => props.onOpen(props.request)}
     onContextMenu={event => props.onContextMenu(event, props.request)}
   >

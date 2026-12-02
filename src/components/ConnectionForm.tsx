@@ -137,13 +137,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
     : isApi()
       ? "新建接口请求"
       : `新建 ${protocolLabel(protocol())} 连接`;
-  const modalSubtitle = () => isApi()
-    ? "配置请求方法、地址与保存位置"
-    : protocol() === "local"
-      ? "配置本机终端类型和工作目录"
-      : isDatabase()
-        ? "配置数据库地址、认证信息和 SSL 连接选项"
-        : "配置远程主机、身份认证、代理和隧道";
   const validationHint = () => isApi()
     ? "请填写请求地址"
     : !name().trim()
@@ -157,6 +150,9 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
           : "请检查连接配置";
 
   const selectProtocol = (next: string) => {
+    // 编辑已有资产时不允许换类型：连接、数据库、接口的存储结构与凭据完全不同，
+    // 换类型等于让同一份 id 变成另一种东西，这里直接拦掉。
+    if (props.connection?.id && next !== protocol()) return;
     setProtocol(next);
     setTouched(new Set<string>());
     setDbReport(null);
@@ -368,8 +364,8 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   );
 
   return (
-    <div class="modal-overlay ssh-config-overlay" onClick={props.onCancel}>
-      <div class="ssh-config-modal connect-modal-v2" onClick={event => event.stopPropagation()}>
+    <div class="modal-overlay ssh-config-overlay">
+      <div class="ssh-config-modal connect-modal-v2">
         <header class="connect-modal-header">
           <div class="connect-modal-heading">
             <span class={`connect-modal-protocol-icon protocol-${protocol()}`}>
@@ -378,7 +374,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
             <div>
               <span class="connect-modal-kicker">{props.connection?.id ? "连接设置" : isApi() ? "创建新请求" : "创建新资产"}</span>
               <h2>{modalTitle()}</h2>
-              <p>{modalSubtitle()}</p>
             </div>
           </div>
           <button type="button" class="ssh-config-close" onClick={props.onCancel} aria-label="关闭">
@@ -391,13 +386,14 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
             <aside class="connect-protocol-rail">
               <div class="connect-rail-heading">
                 <span>连接类型</span>
-                <small>选择协议后配置对应参数</small>
               </div>
               <div class="connect-protocol-list">
                 <For each={protocolOptions()}>{item => (
                   <button
                     type="button"
                     class={`connect-protocol-card ${protocol() === item.id ? "active" : ""}`}
+                    disabled={Boolean(props.connection?.id) && protocol() !== item.id}
+                    title={Boolean(props.connection?.id) && protocol() !== item.id ? "编辑已有资产时不能更改类型" : undefined}
                     onClick={() => selectProtocol(item.id)}
                   >
                     <span class={`connect-protocol-card-icon protocol-${item.id}`}>
@@ -411,28 +407,27 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                   </button>
                 )}</For>
               </div>
-              <div class="connect-rail-tip">
-                <Icon name="info" size={14} />
-                <span>{isApi() ? "保存后可随时在工作区打开，地址里的变量按当前环境解析。" : "保存后可从资产列表双击打开，也可以直接保存并连接。"}</span>
-              </div>
             </aside>
             <main class="connect-form-main">
               <div class="ssh-config-card connect-form-card">
-                <nav class="ssh-config-tabs">
-              <For each={visibleTabs()}>{([id, label]) => (
-                <button type="button" class={activeTab() === id ? "active" : ""} onClick={() => setActiveTab(id)}>
-                  <Icon name={id === "general" ? "edit" : id === "tunnel" ? "transfer" : id === "proxy" ? "assets" : "settings"} size={14} />
-                  <span>{label}</span>
-                </button>
-              )}</For>
-            </nav>
+                {/* 只有一个分区时不显示标签条：单个标签会被拉满整行，反而像一块多余的按钮 */}
+                <Show when={visibleTabs().length > 1}>
+                  <nav class="ssh-config-tabs">
+                    <For each={visibleTabs()}>{([id, label]) => (
+                      <button type="button" class={activeTab() === id ? "active" : ""} onClick={() => setActiveTab(id)}>
+                        <Icon name={id === "general" ? "edit" : id === "tunnel" ? "transfer" : id === "proxy" ? "assets" : "settings"} size={14} />
+                        <span>{label}</span>
+                      </button>
+                    )}</For>
+                  </nav>
+                </Show>
 
             <Show when={activeTab() === "general"}>
               <div class="connect-form-scroll-content">
                 <section class="connect-form-section">
                   <header class="connect-form-section-head">
                     <span class="connect-form-section-icon"><Icon name={isApi() ? "globe" : "edit"} size={15} /></span>
-                    <div><h3>基本信息</h3><p>{isApi() ? "设置请求名称、保存位置和请求地址" : "设置连接名称、所属环境和识别色"}</p></div>
+                    <div><h3>基本信息</h3></div>
                   </header>
                   <div class="connect-form-grid">
                     <label class={`ssh-field ${fieldInvalid("name", !isApi() && !name().trim()) ? "invalid" : ""}`}>
@@ -524,7 +519,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                   <section class="connect-form-section">
                     <header class="connect-form-section-head">
                       <span class="connect-form-section-icon local"><Icon name="terminal" size={15} /></span>
-                      <div><h3>本地终端</h3><p>选择 Shell、启动命令和工作目录</p></div>
+                      <div><h3>本地终端</h3></div>
                     </header>
                     <div class="connect-form-grid">
                       <label class="ssh-field">
@@ -570,7 +565,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                   <section class="connect-form-section">
                     <header class="connect-form-section-head">
                       <span class="connect-form-section-icon connection"><Icon name="terminal" size={15} /></span>
-                      <div><h3>连接信息</h3><p>{isDatabase() ? "填写数据库服务器地址和默认数据库" : "填写远程主机地址和登录用户"}</p></div>
+                      <div><h3>连接信息</h3></div>
                     </header>
                     <div class={`connect-form-grid ${isDatabase() ? "" : "connect-form-grid-3"}`}>
                       <label class={`ssh-field ${fieldInvalid("host", !host().trim()) ? "invalid" : ""}`}>
@@ -602,7 +597,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                   <section class="connect-form-section">
                     <header class="connect-form-section-head">
                       <span class="connect-form-section-icon security"><Icon name="key" size={15} /></span>
-                      <div><h3>认证与安全</h3><p>{isDatabase() ? "填写数据库密码；凭据会保存在本地加密存储中" : "选择认证方式并填写对应凭据"}</p></div>
+                      <div><h3>认证与安全</h3></div>
                     </header>
                     <div class="connect-form-grid">
                       <Show when={protocol() === "ssh"}>
@@ -660,7 +655,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
             <Show when={activeTab() === "tunnel"}>
               <div class="ssh-tunnel-panel">
                 <div class="ssh-tunnel-toolbar">
-                  <div><strong>SSH 隧道</strong><small>本地、远程和动态 SOCKS5 转发</small></div>
+                  <div><strong>SSH 隧道</strong></div>
                   <button type="button" class="ssh-tunnel-add" onClick={addTunnelRule}><Icon name="plus" size={14} /> 添加规则</button>
                 </div>
                 <Show when={tunnelRules().length === 0}>

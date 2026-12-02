@@ -533,3 +533,12 @@
   .connect-protocol-card-copy small { display: none; }
   .connect-rail-tip { display: none; }
 }
+
+/* 编辑已有资产：类型锁死，其余卡片置灰但仍可读 */
+.connect-protocol-card:disabled {
+  opacity: .42;
+  cursor: not-allowed;
+}
+.connect-protocol-card:disabled:hover {
+  background: transparent;
+}

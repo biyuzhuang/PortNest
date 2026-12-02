@@ -414,6 +414,56 @@ const renameRequest = async (id: string, name: string) => {
   setTabs(previous => previous.map(tab => (tab.requestId === id ? { ...tab, name: saved.name } : tab)));
 };
 
+/**
+ * 拖拽移动请求：放进目标目录的第 index 位（index 为 null 时追加到末尾）。
+ * 目录内重新编号后只保存真正变化的记录。
+ */
+const placeRequest = async (id: string, collectionId: string | null, index: number | null = null) => {
+  const all = requests();
+  const moving = all.find(item => item.id === id);
+  if (!moving) return;
+  const siblings = all
+    .filter(item => item.id !== id && (item.collection_id ?? null) === collectionId)
+    .sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+  const insertAt = index === null ? siblings.length : Math.max(0, Math.min(index, siblings.length));
+  siblings.splice(insertAt, 0, moving);
+
+  const targetOrder = new Map(siblings.map((item, order) => [item.id, order + 1]));
+  const touched: ApiRequestRecord[] = [];
+  const next = all.map(item => {
+    const order = targetOrder.get(item.id);
+    if (order === undefined) return item;
+    const nextCollection = item.id === id ? collectionId : item.collection_id ?? null;
+    if (order === item.sort_order && (item.collection_id ?? null) === nextCollection) return item;
+    const updated = { ...item, collection_id: nextCollection, sort_order: order };
+    touched.push(updated);
+    return updated;
+  });
+  setRequests(next);
+
+  // 只落库有变化的行；数量很小，逐个保存比新增批量命令更稳妥
+  for (const record of touched) {
+    try {
+      await apiClientApi.saveRequest({
+        id: record.id,
+        collection_id: record.collection_id ?? null,
+        name: record.name,
+        method: record.method,
+        url: record.url,
+        params: parseKvList(record.params),
+        headers: parseKvList(record.headers),
+        body_type: record.body_type,
+        body: record.body,
+        auth: parseAuth(record.auth),
+        assertions: parseAssertions(record.assertions),
+        sort_order: record.sort_order,
+      });
+    } catch (error) {
+      console.error("[apiStore] 保存请求位置失败:", error);
+    }
+  }
+};
+
 const duplicateRequest = async (record: ApiRequestRecord) => {
   const saved = await apiClientApi.saveRequest({
     collection_id: record.collection_id ?? null,
@@ -498,6 +548,7 @@ export const apiStore = {
   deleteCollection,
   deleteRequest,
   renameRequest,
+  placeRequest,
   duplicateRequest,
   saveEnvironment,
   deleteEnvironment,

@@ -408,30 +408,37 @@ export const ApiWorkspace: Component<Props> = (props) => {
         <Show when={tab().requestSection === "body"}>
           <div class="api-editor-pad">
             <div class="api-bodybar">
-              <For each={bodyTypes}>
-                {type => (
-                  <button
-                    class={`api-chip ${tab().bodyType === type.value ? "is-on" : ""}`}
-                    onClick={() => patch({ bodyType: type.value })}
-                  >
-                    {type.label}
-                  </button>
-                )}
-              </For>
-              <Show when={tab().bodyType === "json" && tab().body.trim()}>
+              <div class="api-body-types" role="group" aria-label="请求体类型">
+                <For each={bodyTypes}>
+                  {type => (
+                    <button
+                      class={`api-body-type ${tab().bodyType === type.value ? "is-on" : ""}`}
+                      onClick={() => patch({ bodyType: type.value })}
+                    >
+                      {type.label}
+                    </button>
+                  )}
+                </For>
+              </div>
+              <Show when={tab().bodyType === "json"}>
                 <button
-                  class="api-chip"
-                  style={{ "margin-left": "auto" }}
+                  class="api-body-format"
+                  disabled={!tab().body.trim()}
+                  title="按 2 空格缩进重新排版 JSON"
                   onClick={() => {
                     try {
                       patch({ body: JSON.stringify(JSON.parse(tab().body), null, 2) });
                     } catch {
-                      feedback.info("当前内容不是合法 JSON，无法格式化");
+                      feedback.warning("当前内容不是合法 JSON，无法美化");
                     }
                   }}
                 >
-                  美化
+                  <Icon name="sparkles" size={12} />
+                  美化 JSON
                 </button>
+              </Show>
+              <Show when={tab().bodyType === "form"}>
+                <span class="api-body-tip">按 <code>key=value&amp;key=value</code> 书写</span>
               </Show>
             </div>
             <Show

@@ -1,6 +1,6 @@
 import { createSignal } from "solid-js";
 
-export type ToastKind = "success" | "error" | "info";
+export type ToastKind = "success" | "error" | "warning" | "info";
 
 export interface ToastMessage {
   id: number;
@@ -47,6 +47,7 @@ export const feedback = {
   dialog,
   success: (message: string) => toast(message, "success"),
   error: (message: string) => toast(message, "error"),
+  warning: (message: string) => toast(message, "warning"),
   info: (message: string) => toast(message, "info"),
   dismissToast,
   confirm: confirmDialog,

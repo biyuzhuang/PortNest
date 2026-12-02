@@ -185,6 +185,9 @@
   background: color-mix(in srgb, var(--surface-shell) 28%, var(--scrim));
 }
 
+/* 反馈弹窗要盖在独立设置窗口（z-index 2000）之上，否则确认框被压在下面点不到 */
+.modal-overlay.feedback-overlay { z-index: 10010; }
+
 .modal-content,
 .feedback-dialog,
 .folder-create-dialog,

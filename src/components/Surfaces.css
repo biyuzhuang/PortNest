@@ -273,6 +273,7 @@ select,
   transition: color .15s ease;
 }
 .folder-toggle svg { width: 13px; height: 13px; transition: transform .16s ease; }
+/* 展开时箭头向下，折叠时指向右侧：只在图标层转一次，避免与父级旋转叠加 */
 .folder-toggle.expanded svg { transform: rotate(90deg); }
 .folder-header:hover .folder-toggle { color: var(--ui-text); }
 

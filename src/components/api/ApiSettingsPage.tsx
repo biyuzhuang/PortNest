@@ -71,13 +71,19 @@ export const ApiSettingsPage: Component = () => {
     if (!environment) return;
     const confirmed = await feedback.confirm(`删除环境「${environment.name}」？其中的变量会一并删除。`, "删除环境");
     if (!confirmed) return;
-    await apiStore.deleteEnvironment(id);
-    setSelectedEnvId(null);
-    const next = apiStore.environments()[0];
-    if (next) selectEnvironment(next.id);
+    try {
+      await apiStore.deleteEnvironment(id);
+      setSelectedEnvId(null);
+      const next = apiStore.environments()[0];
+      if (next) selectEnvironment(next.id);
+      feedback.success(`已删除环境「${environment.name}」`);
+    } catch (error) {
+      feedback.error("删除失败：" + String(error instanceof Error ? error.message : error));
+    }
   };
 
   const parsedCount = createMemo(() => envVariables().filter(row => row.key.trim()).length);
+  const envActive = () => Boolean(apiStore.environments().find(item => item.id === selectedEnvId())?.active);
 
   return (
     <div class="settings-page api-settings-page">
@@ -210,22 +216,22 @@ export const ApiSettingsPage: Component = () => {
                   style={{ width: "220px" }}
                   onInput={event => { setEnvName(event.currentTarget.value); setDirty(true); }}
                 />
-                <label class="api-env-activate">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(apiStore.environments().find(item => item.id === selectedEnvId())?.active)}
-                    onChange={event => {
-                      const id = selectedEnvId();
-                      if (id) void apiStore.activateEnvironment(event.currentTarget.checked ? id : null);
-                    }}
-                  />
-                  设为当前环境
-                </label>
+                <button
+                  type="button"
+                  class={`api-env-active ${envActive() ? "is-on" : ""}`}
+                  title={envActive() ? "点击取消当前环境" : "把这个环境设为当前环境"}
+                  onClick={() => {
+                    const id = selectedEnvId();
+                    if (id) void apiStore.activateEnvironment(envActive() ? null : id);
+                  }}
+                >
+                  <Icon name={envActive() ? "check" : "power"} size={11} />
+                  {envActive() ? "当前环境" : "设为当前环境"}
+                </button>
                 <span class="api-env-count-hint">{parsedCount()} 个变量</span>
-                <span style={{ "margin-left": "auto", display: "flex", gap: "6px" }}>
-                  <button class="settings-inline-button" disabled={!dirty()} onClick={() => void saveEnvironment()}>保存</button>
-                  <button class="settings-inline-button danger" onClick={() => void deleteEnvironment(selectedEnvId()!)}>删除</button>
-                </span>
+                <Show when={dirty()}>
+                  <span class="api-env-dirty">未保存</span>
+                </Show>
               </div>
               <div class="api-settings-table">
                 <ApiKvEditor
@@ -235,9 +241,15 @@ export const ApiSettingsPage: Component = () => {
                   valuePlaceholder="值"
                 />
               </div>
-              <p class="settings-appearance-note">
-                变量只存在本机数据库；请求历史里保存的是已替换后的地址，敏感值请用环境变量而非直接写在请求里。
-              </p>
+              <div class="api-env-actions">
+                <p class="settings-appearance-note">
+                  变量只存在本机数据库；请求历史里保存的是已替换后的地址，敏感值请用环境变量而非直接写在请求里。
+                </p>
+                <span class="api-env-buttons">
+                  <button class="settings-inline-button danger" onClick={() => void deleteEnvironment(selectedEnvId()!)}>删除环境</button>
+                  <button class="settings-inline-button primary" disabled={!dirty()} onClick={() => void saveEnvironment()}>保存</button>
+                </span>
+              </div>
             </div>
           </Show>
         </div>

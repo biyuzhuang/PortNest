@@ -284,9 +284,7 @@
   transition: transform var(--dur-surface) var(--ease-out);
 }
 
-.folder-toggle.expanded {
-  transform: rotate(90deg);
-}
+/* 展开态箭头保持向右（见 Surfaces.css）；此处不再叠加旋转，避免与图标层旋转叠加成 180° */
 
 .folder-children {
   display: flex;
@@ -354,3 +352,7 @@
   outline: 1px dashed var(--accent);
   outline-offset: -2px;
 }
+
+/* 拖拽插入位置提示：连接与接口请求共用 */
+.connection-item.drop-before { box-shadow: inset 0 2px 0 var(--accent); }
+.connection-item.drop-after { box-shadow: inset 0 -2px 0 var(--accent); }

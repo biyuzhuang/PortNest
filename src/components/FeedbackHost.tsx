@@ -1,5 +1,13 @@
 import { For, Show, createEffect, createSignal } from "solid-js";
 import { feedback } from "../stores/feedbackStore";
+import { Icon } from "./Icon";
+
+const TOAST_ICON = {
+  success: "check",
+  error: "alert",
+  warning: "alert",
+  info: "info",
+} as const;
 
 export const FeedbackHost = () => {
   const [value, setValue] = createSignal("");
@@ -17,10 +25,19 @@ export const FeedbackHost = () => {
   return <>
     <div class="toast-viewport" aria-live="polite">
       <For each={feedback.toasts()}>{toast =>
-        <button class={`app-toast ${toast.kind}`} onClick={() => feedback.dismissToast(toast.id)}>
-          <span>{toast.kind === "success" ? "✓" : toast.kind === "error" ? "!" : "i"}</span>
-          {toast.message}
-        </button>
+        <div class={`app-toast ${toast.kind}`} role="status">
+          <span class="app-toast-icon"><Icon name={TOAST_ICON[toast.kind]} size={13} /></span>
+          <span class="app-toast-text">{toast.message}</span>
+          <button
+            type="button"
+            class="app-toast-close"
+            aria-label="关闭提示"
+            title="关闭"
+            onClick={() => feedback.dismissToast(toast.id)}
+          >
+            <Icon name="close" size={11} />
+          </button>
+        </div>
       }</For>
     </div>
     <Show when={feedback.dialog()}>{current =>
