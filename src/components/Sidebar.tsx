@@ -617,9 +617,10 @@ export const Sidebar: Component<SidebarProps> = (props) => {
       connection => matchesAssetFilter(connection.protocol),
     ) + (showApiAssets() ? countApiInFolder(folderId) : 0);
 
+  // 只切换筛选条件；资产树的展开/收起完全由左侧「资产树」按钮决定，
+  // 收起状态下点筛选不会把树顶出来。
   const selectAssetFilter = (filter: AssetFilter) => {
     uiStore.setAssetFilter(filter);
-    uiStore.setAssetTreeVisible(true);
   };
 
   const [contextMenuPos, setContextMenuPos] = createSignal<{ x: number; y: number }>({ x: 0, y: 0 });

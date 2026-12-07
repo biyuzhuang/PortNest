@@ -15,6 +15,7 @@ import {
   type ApiSendResult,
 } from "../utils/apiClient";
 import { getApiSettings } from "../utils/apiSettings";
+import { applyRequestDefaults } from "../utils/apiRequestDefaults";
 
 /**
  * 接口调用模块的前端状态。
@@ -232,20 +233,23 @@ const openSaved = (record: ApiRequestRecord) => {
 
 /** 打开一个未保存的草稿（新建请求 / 从 cURL、历史、示例复制） */
 const openDraft = (seed: Partial<ApiTab> = {}) => {
+  // 默认内容统一由 utils/apiRequestDefaults.ts 维护：seed 里给了的字段原样保留，
+  // 没给的才补默认值，因此粘贴 cURL、历史回放这类路径不会被默认配置改写。
+  const defaults = applyRequestDefaults(seed);
   const tab: ApiTab = {
     id: newTabId(),
     name: seed.name ?? "未命名请求",
-    method: (seed.method ?? "GET").toUpperCase(),
+    method: defaults.method,
     url: seed.url ?? "",
-    params: seed.params ?? [],
-    headers: seed.headers ?? [],
-    bodyType: seed.bodyType ?? "none",
-    body: seed.body ?? "",
+    params: defaults.params,
+    headers: defaults.headers,
+    bodyType: defaults.bodyType,
+    body: defaults.body,
     auth: seed.auth ?? defaultAuth(),
-    assertions: seed.assertions ?? [],
+    assertions: defaults.assertions,
     collectionId: seed.collectionId ?? null,
     dirty: true,
-    requestSection: seed.requestSection ?? (seed.bodyType && seed.bodyType !== "none" ? "body" : "params"),
+    requestSection: seed.requestSection ?? (defaults.bodyType !== "none" ? "body" : "params"),
     responseSection: "body",
     sending: false,
     responseOpen: false,

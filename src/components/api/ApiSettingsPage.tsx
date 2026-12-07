@@ -3,7 +3,16 @@ import { Icon } from "../Icon";
 import { ApiKvEditor } from "./ApiKvEditor";
 import { apiStore } from "../../stores/apiStore";
 import { getApiSettings, setApiSettings, type ApiSettings } from "../../utils/apiSettings";
-import { parseKvList, type ApiKv } from "../../utils/apiClient";
+import { API_METHODS, parseKvList, type ApiKv } from "../../utils/apiClient";
+import {
+  API_BODY_TYPES,
+  API_REQUEST_DEFAULTS,
+  hasRequestDefaultsOverride,
+  isRequestDefaultOverridden,
+  requestDefaults,
+  resetRequestDefaults,
+  updateRequestDefaults,
+} from "../../utils/apiRequestDefaults";
 import { feedback } from "../../stores/feedbackStore";
 
 /** 设置页 · 接口调用：请求默认值 + 环境与变量 */
@@ -84,6 +93,17 @@ export const ApiSettingsPage: Component = () => {
 
   const parsedCount = createMemo(() => envVariables().filter(row => row.key.trim()).length);
   const envActive = () => Boolean(apiStore.environments().find(item => item.id === selectedEnvId())?.active);
+
+  // 每一项都把「系统默认是什么」直接写在旁边，用户不必去翻代码；
+  // 默认值从 API_REQUEST_DEFAULTS 计算，改系统默认时这里自动跟着变。
+  const systemDefaults = createMemo(() => ({
+    headers: API_REQUEST_DEFAULTS.headers.map(row => `${row.key}: ${row.value}`).join(" · ") || "无",
+    params: API_REQUEST_DEFAULTS.params.map(row => `${row.key}=${row.value}`).join("；") || "无",
+    body: API_REQUEST_DEFAULTS.body.trim() ? API_REQUEST_DEFAULTS.body : "空",
+    bodyType: API_BODY_TYPES.find(item => item.value === API_REQUEST_DEFAULTS.bodyType)?.label ?? API_REQUEST_DEFAULTS.bodyType,
+  }));
+
+  const restoreField = (field: "method" | "params" | "headers" | "bodyType" | "body") => resetRequestDefaults([field]);
 
   return (
     <div class="settings-page api-settings-page">
@@ -173,6 +193,127 @@ export const ApiSettingsPage: Component = () => {
           <p class="settings-appearance-note">
             证书校验、代理与超时都会随请求一起下发给 Rust 侧的 HTTP 客户端；WebView 不直接发起请求，因此不受页面 CORS 限制。
           </p>
+        </div>
+      </div>
+
+      <div class="settings-grid settings-grid-single" style={{ "margin-top": "14px" }}>
+        <div class="settings-card">
+          <div class="settings-card-title">
+            <strong>新建请求默认值</strong>
+            <span>新建请求时自动带入，未改动的项使用系统默认值</span>
+          </div>
+
+          <div class="api-defaults">
+            <div class="api-defaults-row">
+              <div class="api-defaults-copy">
+                <b>默认请求方法</b>
+                <small>系统默认 {API_REQUEST_DEFAULTS.method}</small>
+              </div>
+              <select
+                value={requestDefaults().method}
+                onChange={event => updateRequestDefaults({ method: event.currentTarget.value })}
+              >
+                <For each={API_METHODS}>{item => <option value={item}>{item}</option>}</For>
+              </select>
+              <Show when={isRequestDefaultOverridden("method")}>
+                <button class="api-defaults-reset" onClick={() => restoreField("method")}>恢复默认</button>
+              </Show>
+            </div>
+
+            <div class="api-defaults-row">
+              <div class="api-defaults-copy">
+                <b>默认请求体类型</b>
+                <small>系统默认 {systemDefaults().bodyType}</small>
+              </div>
+              <select
+                value={requestDefaults().bodyType}
+                onChange={event => updateRequestDefaults({ bodyType: event.currentTarget.value })}
+              >
+                <For each={API_BODY_TYPES}>{item => <option value={item.value}>{item.label}</option>}</For>
+              </select>
+              <Show when={isRequestDefaultOverridden("bodyType")}>
+                <button class="api-defaults-reset" onClick={() => restoreField("bodyType")}>恢复默认</button>
+              </Show>
+            </div>
+
+            <div class="api-defaults-block">
+              <header class="api-defaults-head">
+                <div class="api-defaults-copy">
+                  <b>默认请求头</b>
+                  <small>系统默认 {systemDefaults().headers}</small>
+                  <small>请求体为 JSON / 表单时，再按类型自动补一条 Content-Type</small>
+                </div>
+                <Show when={isRequestDefaultOverridden("headers")}>
+                  <span class="api-defaults-tag is-custom">已自定义</span>
+                  <button class="api-defaults-reset" onClick={() => restoreField("headers")}>恢复默认</button>
+                </Show>
+              </header>
+              <div class="api-settings-table">
+                <ApiKvEditor
+                  rows={requestDefaults().headers}
+                  onChange={rows => updateRequestDefaults({ headers: rows })}
+                  keyPlaceholder="请求头"
+                  valuePlaceholder="值，可用 {{变量}}"
+                />
+              </div>
+            </div>
+
+            <div class="api-defaults-block">
+              <header class="api-defaults-head">
+                <div class="api-defaults-copy">
+                  <b>默认查询参数</b>
+                  <small>系统默认 {systemDefaults().params}</small>
+                </div>
+                <Show when={isRequestDefaultOverridden("params")}>
+                  <span class="api-defaults-tag is-custom">已自定义</span>
+                  <button class="api-defaults-reset" onClick={() => restoreField("params")}>恢复默认</button>
+                </Show>
+              </header>
+              <div class="api-settings-table">
+                <ApiKvEditor
+                  rows={requestDefaults().params}
+                  onChange={rows => updateRequestDefaults({ params: rows })}
+                  keyPlaceholder="参数名"
+                  valuePlaceholder="值，可用 {{变量}}"
+                />
+              </div>
+            </div>
+
+            <div class="api-defaults-block">
+              <header class="api-defaults-head">
+                <div class="api-defaults-copy">
+                  <b>默认请求体</b>
+                  <small>系统默认 {systemDefaults().body}；请求体类型为「无」时不发送</small>
+                </div>
+                <Show when={isRequestDefaultOverridden("body")}>
+                  <span class="api-defaults-tag is-custom">已自定义</span>
+                  <button class="api-defaults-reset" onClick={() => restoreField("body")}>恢复默认</button>
+                </Show>
+              </header>
+              <textarea
+                class="api-defaults-body"
+                value={requestDefaults().body}
+                placeholder={API_REQUEST_DEFAULTS.body || "系统默认为空"}
+                spellcheck={false}
+                onInput={event => updateRequestDefaults({ body: event.currentTarget.value })}
+              />
+            </div>
+
+            <div class="api-env-actions">
+              <p class="settings-appearance-note">
+                这些值只决定「新建请求」的初始内容，已保存的请求不会被改写；鉴权与断言默认不预置，可在请求页按需添加。
+              </p>
+              <span class="api-env-buttons">
+                <button
+                  class="settings-inline-button"
+                  disabled={!hasRequestDefaultsOverride()}
+                  onClick={() => resetRequestDefaults()}
+                >
+                  全部恢复默认
+                </button>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
 

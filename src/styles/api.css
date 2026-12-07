@@ -184,8 +184,21 @@
   background: var(--surface-base);
 }
 
+/* 请求条外壳只负责提供容器查询的尺寸参照；不能把 container-type 放到
+   .api-workspace 上，那会给它加 layout containment，令 fixed 定位的
+   代码/默认参数弹窗改为相对工作区定位。 */
+.api-reqbar-shell {
+  position: relative;
+  z-index: 5;
+  flex: none;
+  container-type: inline-size;
+  container-name: api-reqbar;
+}
+
 /* 请求条右侧：环境切换与发送历史（原先放在资产树底部） */
-.api-workspace-tools { display: flex; flex: none; gap: 6px; }
+.api-workspace-tools { display: flex; min-width: 0; flex: none; gap: 6px; margin-left: auto; }
+.api-env-btn { min-width: 0; max-width: 190px; }
+.api-env-btn .api-env-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .api-env-btn .api-dot {
   width: 6px;
   height: 6px;
@@ -202,7 +215,7 @@
 
 .api-history-pop {
   position: absolute;
-  top: 48px;
+  top: calc(100% + 6px);
   right: 12px;
   z-index: 60;
   display: flex;
@@ -265,17 +278,22 @@
 .api-reqbar {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--line);
 }
+/* 保存/发送始终跟着地址栏，环境与工具按钮空间不足时整组换行到下一行靠右 */
+.api-reqbar-actions { display: flex; flex: none; align-items: center; gap: 8px; }
+.api-reqbar-actions .api-badge-btn,
+.api-reqbar-actions .api-send { flex: none; }
 
 /* 方法选择器与地址栏合成一个控件：只有一层边框，不再出现“框中框” */
 .api-url-combo {
   display: flex;
   height: 32px;
-  flex: 1;
+  flex: 1 1 300px;
   min-width: 0;
   align-items: center;
   overflow: visible;
@@ -302,17 +320,38 @@
 }
 .api-method-btn:hover { background: var(--surface-hover); }
 .api-method-btn .api-m { min-width: 0; background: transparent; font-size: 11.5px; }
+/* 方法下拉：竖排列表。曾复用 .api-seg（横向分段控件），后者的 display 与宽度
+   把面板撑成一整行，选项直接溢出到请求体分区上去。 */
 .api-method-list {
   position: absolute;
-  top: 34px;
+  top: calc(100% + 5px);
   left: -1px;
-  z-index: 40;
-  display: grid;
-  width: 132px;
+  z-index: 60;
+  display: flex;
+  width: 118px;
+  flex-direction: column;
+  gap: 1px;
+  padding: 4px;
   border: 1px solid var(--line);
+  border-radius: var(--r-sm);
   background: var(--surface-raised, var(--surface-base));
-  box-shadow: var(--ui-menu-shadow, 0 8px 24px rgba(0,0,0,.16));
+  box-shadow: var(--ui-menu-shadow, 0 10px 26px rgba(0, 0, 0, .22));
 }
+.api-method-option {
+  display: flex;
+  width: 100%;
+  height: 26px;
+  align-items: center;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.api-method-option:hover { background: var(--surface-hover); }
+.api-method-option.is-on { background: var(--surface-sunken); }
+.api-method-list .api-m { min-width: 0; justify-content: flex-start; background: transparent; }
 
 .api-url-wrap {
   display: flex;
@@ -388,12 +427,15 @@
   padding: 0 10px;
   border-bottom: 1px solid var(--line);
   background: var(--surface-base);
+  container-type: inline-size;
+  container-name: api-sections;
 }
 
 .api-section {
   position: relative;
   display: flex;
   height: 32px;
+  flex: none;
   align-items: center;
   gap: 6px;
   padding: 0 9px;
@@ -1018,4 +1060,435 @@
   border: 0;
   background: transparent;
   box-shadow: none;
+}
+
+/* ---------- 生成代码弹窗 ------------------------------------------------ */
+
+.api-code-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: color-mix(in srgb, var(--scrim) 78%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.api-code-dialog {
+  display: flex;
+  width: min(780px, calc(100vw - 64px));
+  max-height: min(78vh, 720px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-modal);
+  outline: none;
+}
+
+.api-code-head {
+  display: flex;
+  height: 42px;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.api-code-title { display: flex; min-width: 0; align-items: center; gap: 7px; color: var(--text-2); }
+.api-code-title strong { color: var(--text-1); font-size: 12.5px; font-weight: 650; }
+.api-code-target {
+  min-width: 0;
+  overflow: hidden;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+  color: var(--text-3);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-code-target b { margin-right: 6px; color: var(--accent); font-weight: 650; }
+.api-code-close {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.api-code-close:hover { color: var(--text-1); background: var(--surface-hover); }
+
+.api-code-langs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  padding: 3px;
+  margin: 10px 14px 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+}
+.api-code-langs button {
+  flex: 1 1 0;
+  height: 26px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: color .14s ease, background-color .14s ease;
+}
+.api-code-langs button:hover { color: var(--text-1); }
+.api-code-langs button.is-on {
+  background: var(--surface-raised);
+  color: var(--accent);
+  font-weight: 600;
+  box-shadow: 0 1px 2px color-mix(in srgb, #000 12%, transparent);
+}
+
+.api-code-block {
+  min-height: 210px;
+  flex: 1 1 auto;
+  max-height: none;
+  margin: 10px 14px 0;
+  padding: 12px 14px;
+  overflow: auto;  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre;
+  tab-size: 2;
+}
+.api-code-block code { font: inherit; color: inherit; }
+
+.api-code-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 12px;
+}
+.api-code-note {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.api-code-note.is-warn { color: var(--warning); }
+.api-code-note code {
+  padding: 0 3px;
+  border-radius: 3px;
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+}
+.api-code-copy {
+  display: inline-flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.api-code-copy:hover { filter: brightness(1.06); }
+
+@media (max-width: 720px) {
+  .api-code-target { display: none; }
+  .api-code-langs { flex-wrap: wrap; }
+}
+
+/* ---------- 设置页：新建请求默认值 -------------------------------------- */
+
+.api-defaults { display: flex; flex-direction: column; }
+.api-defaults-row,
+.api-defaults-block {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--settings-line, var(--line));
+}
+.api-defaults-row {
+  min-height: 42px;
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+.api-defaults-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+}
+.api-defaults-copy b { color: var(--text-1); font-size: 12px; font-weight: 500; }
+.api-defaults-copy small { color: var(--settings-muted, var(--text-3)); font-size: 11px; line-height: 1.5; }
+.api-defaults-row select { width: 132px; flex: none; }
+.api-defaults-head { display: flex; align-items: center; gap: 8px; }
+.api-defaults-head .api-defaults-copy { gap: 2px; }
+.api-defaults-tag {
+  flex: none;
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: color-mix(in srgb, var(--warning) 14%, transparent);
+  color: var(--warning);
+  font-size: 10px;
+  line-height: 17px;
+}
+.api-defaults-reset {
+  height: 22px;
+  flex: none;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs, 4px);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 10.5px;
+  cursor: pointer;
+  transition: color .14s ease, border-color .14s ease;
+}
+.api-defaults-reset:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.api-defaults-body {
+  width: 100%;
+  min-height: 64px;
+  padding: 8px 10px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
+  outline: 0;
+  background: var(--surface-sunken);
+  color: var(--text-1);
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  line-height: 1.6;
+}
+.api-defaults-body:focus { border-color: var(--accent); }
+.api-defaults-body::placeholder { color: var(--text-3); }
+
+/* ---------- 请求页：默认参数弹窗 ---------------------------------------- */
+
+.api-defaults-overlay {
+  position: fixed;
+  z-index: 10000;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  background: color-mix(in srgb, var(--scrim) 78%, transparent);
+  backdrop-filter: blur(4px);
+}
+
+.api-defaults-dialog {
+  display: flex;
+  width: min(640px, calc(100vw - 64px));
+  max-height: min(78vh, 700px);
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--shadow-modal);
+  outline: none;
+}
+.api-defaults-dialog > header {
+  display: flex;
+  height: 42px;
+  flex: none;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px 0 14px;
+  border-bottom: 1px solid var(--line);
+  color: var(--text-2);
+}
+.api-defaults-dialog > header strong { flex: none; color: var(--text-1); font-size: 12.5px; font-weight: 650; }
+.api-defaults-sub {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
+  color: var(--text-3);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.api-defaults-scroll { min-height: 210px; flex: 1 1 auto; overflow: auto; padding: 4px 14px 12px; }
+.api-defaults-group { margin-top: 10px; }
+.api-defaults-group h4 {
+  margin: 0;
+  padding: 6px 0;
+  color: var(--text-3);
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: .04em;
+}
+.api-defaults-item {
+  display: grid;
+  grid-template-columns: 74px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px dashed var(--line);
+}
+.api-defaults-item:last-child { border-bottom: 0; }
+.api-defaults-key { padding-top: 1px; color: var(--text-3); font-size: 11px; }
+.api-defaults-val {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  color: var(--text-1);
+  font-size: 11.5px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+.api-defaults-val code { font-family: var(--font-mono); font-size: 11px; }
+.api-defaults-kv { display: inline-flex; min-width: 0; flex-wrap: wrap; gap: 4px; }
+.api-defaults-kv code {
+  padding: 1px 5px;
+  border-radius: var(--r-xs, 4px);
+  background: var(--surface-sunken);
+  color: var(--text-1);
+}
+.api-defaults-kv code.is-off { color: var(--text-3); text-decoration: line-through; }
+.api-defaults-empty { color: var(--text-3); font-size: 11px; }
+.api-defaults-note { color: var(--text-3); font-size: 10.5px; }
+.api-defaults-code {
+  width: 100%;
+  max-height: 132px;
+  margin: 0;
+  overflow: auto;
+  padding: 6px 8px;
+  border-radius: var(--r-xs, 4px);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+.api-defaults-tag {
+  padding: 0 6px;
+  border-radius: var(--r-full);
+  background: var(--surface-sunken);
+  color: var(--text-3);
+  font-size: 10px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.api-defaults-tag.is-custom { background: color-mix(in srgb, var(--warning) 14%, transparent); color: var(--warning); }
+.api-defaults-foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px 12px;
+  border-top: 1px solid var(--line);
+}
+.api-defaults-note-line {
+  display: inline-flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-3);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.api-defaults-open {
+  display: inline-flex;
+  height: 28px;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid var(--line-control);
+  border-radius: var(--r-sm);
+  background: var(--surface-base);
+  color: var(--text-2);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.api-defaults-open:hover { color: var(--text-1); border-color: var(--line-strong); }
+.api-defaults-close {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  place-items: center;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-3);
+  cursor: pointer;
+}
+.api-defaults-close:hover { color: var(--text-1); background: var(--surface-hover); }
+
+/* 弹窗里跟在键值列表后面的补充说明：独占一行，避免挤在同一行尾部 */
+.api-defaults-note.is-block { flex: 1 0 100%; }
+
+/* ---------- 窄窗口：请求条按容器宽度收放 ---------------------------------- */
+
+/* 环境名先收窄（等比挤压按钮是之前样式乱掉的根因） */
+@container api-reqbar (max-width: 880px) {
+  .api-env-btn { max-width: 150px; }
+}
+
+/* 工具按钮改为纯图标，靠 title 提示；地址栏保留变量提示但限制宽度 */
+@container api-reqbar (max-width: 720px) {
+  .api-workspace-tools .api-badge-btn:not(.api-env-btn) {
+    width: 32px;
+    padding: 0;
+    justify-content: center;
+  }
+  .api-tool-label { display: none; }
+  .api-env-btn { max-width: 132px; }
+  .api-url-wrap .api-url-hint { max-width: 40%; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* 更窄：保存按钮只留图标，发送按钮保文字（主操作） */
+@container api-reqbar (max-width: 560px) {
+  .api-reqbar { row-gap: 6px; padding: 8px 10px; }
+  .api-reqbar-actions .api-badge-btn { width: 32px; padding: 0; justify-content: center; }
+  .api-reqbar-actions .api-badge-btn .api-btn-label { display: none; }
+  .api-send { padding: 0 12px; }
+  .api-env-btn { max-width: 104px; }
+  .api-method-btn { min-width: 84px; padding: 0 6px 0 8px; }
+}
+
+/* 极窄：环境按钮只留状态点，地址栏提示让位给输入内容 */
+@container api-reqbar (max-width: 430px) {
+  .api-env-btn .api-env-name { display: none; }
+  .api-env-btn { padding: 0 8px; }
+  .api-url-wrap { padding: 0 8px; }
+  .api-url-wrap .api-url-hint { display: none; }
+}
+
+/* 分区标签行：窄到放不下时先去掉右侧快捷键提示 */
+@container api-sections (max-width: 520px) {
+  .api-sections-right { display: none; }
 }

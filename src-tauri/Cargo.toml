@@ -90,8 +90,10 @@ parking_lot = "0.12"
 # SHA2 for hashing
 sha2 = "0.10"
 
-# HTTP client for AI
-reqwest = { version = "0.12", features = ["json", "stream"] }
+# HTTP client for AI & API debugging
+# gzip/brotli/deflate: 自动解码压缩响应。默认请求头里声明了
+# `Accept-Encoding: gzip, deflate, br`，没有这几个 feature 就会拿到压缩后的乱码。
+reqwest = { version = "0.12", features = ["json", "stream", "gzip", "brotli", "deflate"] }
 
 # Docker
 bollard = "0.17"

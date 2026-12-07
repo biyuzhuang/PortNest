@@ -1,4 +1,4 @@
-import { Component, For, Show, createMemo, createSignal, onCleanup, onMount } from "solid-js";
+import { Component, For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import {
   themeMode, setThemeMode, type ThemeMode, themeSkin, setThemeSkin, themeSkins, type ThemeSkin,
   terminalThemes, getTerminalTheme,
@@ -246,6 +246,14 @@ const PlaceholderSettingsPage: Component<{
 
 export const SettingsModal: Component<SettingsModalProps> = (props) => {
   const [page, setPage] = createSignal<Page>(requestedSettingsPage());
+  // 记住上次停留的设置页：下次打开（含独立窗口被销毁后重建）回到这一页；
+  // 没有任何记录时 requestedSettingsPage() 已经回落到「外观」。
+  createEffect(() => {
+    const current = page();
+    if (!isSettingsPage(current)) return;
+    if (localStorage.getItem("portnest-settings-page") === current) return;
+    localStorage.setItem("portnest-settings-page", current);
+  });
   const [currentTerminalTheme, setCurrentTerminalTheme] = createSignal(getTerminalTheme());
   const [terminalThemePreferences, setThemePreferences] = createSignal(getTerminalThemePreferences());
   const [terminalSettings, setSettings] = createSignal<TerminalSettings>(getTerminalSettings());

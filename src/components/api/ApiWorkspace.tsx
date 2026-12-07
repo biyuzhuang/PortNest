@@ -1,4 +1,4 @@
-import { Component, For, Index, Show, createSignal, onMount } from "solid-js";
+import { Component, For, Index, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { Icon } from "../Icon";
 import { AssetContextMenu, type AssetMenuAction } from "../AssetContextMenu";
 import { ApiKvEditor } from "./ApiKvEditor";
@@ -7,6 +7,8 @@ import { apiStore, type ApiRequestSection, type ApiTab } from "../../stores/apiS
 import { API_METHODS, type ApiAssertion, type ApiAssertionSource, type ApiAuthKind, type ApiHistoryRecord, type ApiKv, type ApiMethod } from "../../utils/apiClient";
 import { feedback } from "../../stores/feedbackStore";
 import { openSettingsWindow } from "../../utils/settingsWindow";
+import { CODE_LANGUAGES, generateCode, type CodeLanguage } from "../../utils/apiCodegen";
+import { ApiDefaultsDialog } from "./ApiDefaultsDialog";
 
 interface Props {
   tabId: string;
@@ -55,10 +57,50 @@ export const ApiWorkspace: Component<Props> = (props) => {
   };
 
   const [methodOpen, setMethodOpen] = createSignal(false);
+
+  // 方法下拉：点面板外或按 Esc 收起，避免面板一直挂在那里挡住请求体分区
+  createEffect(() => {
+    if (!methodOpen()) return;
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Element | null;
+      if (!target?.closest(".api-method-slot")) setMethodOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMethodOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    onCleanup(() => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    });
+  });
   const [ratio, setRatio] = createSignal(0.42);
   const [envMenu, setEnvMenu] = createSignal<{ x: number; y: number } | null>(null);
   const [historyOpen, setHistoryOpen] = createSignal(false);
+  const [codeOpen, setCodeOpen] = createSignal(false);
+  const [defaultsOpen, setDefaultsOpen] = createSignal(false);
+  const [codeLang, setCodeLang] = createSignal<CodeLanguage>("curl");
   let rootRef: HTMLDivElement | undefined;
+
+  // 代码按当前请求 + 当前环境变量即时生成；未定义的变量保留原样并提示
+  const generatedCode = createMemo(() => {
+    if (!codeOpen()) return null;
+    const current = tab();
+    return generateCode(
+      {
+        method: current.method,
+        url: current.url,
+        params: current.params,
+        headers: current.headers,
+        bodyType: current.bodyType,
+        body: current.body,
+        auth: current.auth,
+      },
+      codeLang(),
+      apiStore.environmentVariables(),
+    );
+  });
 
   onMount(() => {
     void apiStore.loadHistory().catch(() => undefined);
@@ -214,132 +256,154 @@ export const ApiWorkspace: Component<Props> = (props) => {
         }
       }}
     >
-      <div class="api-reqbar">
-        <div class="api-url-combo">
-          <div class="api-method-slot">
-            <button class="api-method-btn" aria-haspopup="listbox" aria-expanded={methodOpen()} onClick={() => setMethodOpen(value => !value)}>
-              <span class={methodClass(tab().method)}>{tab().method}</span>
-              <Icon name="chevronDown" size={12} />
+      <div class="api-reqbar-shell">
+        <div class="api-reqbar">
+          <div class="api-url-combo">
+            <div class="api-method-slot">
+              <button class="api-method-btn" aria-haspopup="listbox" aria-expanded={methodOpen()} onClick={() => setMethodOpen(value => !value)}>
+                <span class={methodClass(tab().method)}>{tab().method}</span>
+                <Icon name="chevronDown" size={12} />
+              </button>
+              <Show when={methodOpen()}>
+                <div class="api-method-list" role="listbox" aria-label="请求方法">
+                  <For each={API_METHODS}>
+                    {method => (
+                      <button
+                        type="button"
+                        class="api-method-option"
+                        classList={{ "is-on": tab().method === method }}
+                        role="option"
+                        aria-selected={tab().method === method}
+                        onClick={() => switchMethod(method)}
+                      >
+                        <span class={methodClass(method)}>{method}</span>
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
+            </div>
+
+            <div class="api-url-wrap">
+              <input
+                class="field-flush"
+                value={tab().url}
+                placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/v1/users"
+                spellcheck={false}
+                aria-label="请求地址"
+                onInput={event => patch({ url: event.currentTarget.value })}
+                onFocus={() => setMethodOpen(false)}
+              />
+              <Show when={missingVars().length > 0}>
+                <span class="api-url-hint is-warn" title={`未定义的变量：${missingVars().join("、")}`}>
+                  未定义 {missingVars().join("、")}
+                </span>
+              </Show>
+              <Show when={missingVars().length === 0 && resolvedPreview() !== tab().url}>
+                <span class="api-url-hint" title={resolvedPreview()}>
+                  已解析变量
+                </span>
+              </Show>
+            </div>
+          </div>
+
+          <div class="api-reqbar-actions">
+            <button
+              class={`api-badge-btn ${tab().dirty ? "is-dirty" : ""}`}
+              title={tab().requestId ? "保存到目录（Ctrl+S）" : "保存为新请求"}
+              onClick={() => void save()}
+            >
+              <Icon name="save" size={13} />
+              <span class="api-btn-label">{tab().dirty ? "保存" : "已保存"}</span>
             </button>
-            <Show when={methodOpen()}>
-              <div class="api-seg api-method-list" role="listbox">
-                <For each={API_METHODS}>
-                  {method => (
-                    <button
-                      class={tab().method === method ? "is-on" : ""}
-                      style={{ height: "26px", "justify-content": "flex-start", "text-align": "left" }}
-                      role="option"
-                      aria-selected={tab().method === method}
-                      onClick={() => switchMethod(method)}
-                    >
-                      <span class={methodClass(method)}>{method}</span>
+            <button class={`api-send ${tab().sending ? "is-busy" : ""}`} disabled={tab().sending} onClick={() => void send()}>
+              <Icon name="send" size={13} />
+              <span class="api-btn-label">{tab().sending ? "发送中" : "发送"}</span>
+            </button>
+          </div>
+
+          <div class="api-workspace-tools">
+            <button
+              class="api-badge-btn api-env-btn"
+              title={`切换环境（当前：${apiStore.activeEnvironment()?.name ?? "未选择环境"}）`}
+              onClick={event => {
+                const rect = event.currentTarget.getBoundingClientRect();
+                setEnvMenu({ x: rect.left, y: rect.bottom + 4 });
+              }}
+            >
+              <span class={`api-dot ${apiStore.activeEnvironment() ? "is-on" : ""}`} />
+              <span class="api-env-name">{apiStore.activeEnvironment()?.name ?? "未选择环境"}</span>
+              <Icon name="chevronDown" size={11} />
+            </button>
+            <button
+              class={`api-badge-btn ${historyOpen() ? "is-active" : ""}`}
+              title="发送历史"
+              onClick={() => setHistoryOpen(value => !value)}
+            >
+              <Icon name="clock" size={13} />
+              <span class="api-tool-label">历史</span>
+            </button>
+            <button
+              class={`api-badge-btn ${codeOpen() ? "is-active" : ""}`}
+              title="从当前请求生成 cURL / JavaScript / Python / Java 代码"
+              onClick={() => setCodeOpen(true)}
+            >
+              <Icon name="code" size={13} />
+              <span class="api-tool-label">代码</span>
+            </button>
+            <button
+              class={`api-badge-btn ${defaultsOpen() ? "is-active" : ""}`}
+              title="查看新建请求会带入的全部默认参数"
+              onClick={() => setDefaultsOpen(true)}
+            >
+              <Icon name="settings" size={13} />
+              <span class="api-tool-label">默认参数</span>
+            </button>
+          </div>
+        </div>
+
+        <Show when={historyOpen()}>
+          <div class="api-history-pop" onMouseDown={event => event.stopPropagation()}>
+            <header>
+              <strong>发送历史</strong>
+              <span class="api-history-pop-actions">
+                <button title="刷新" aria-label="刷新" onClick={() => void apiStore.loadHistory()}>
+                  <Icon name="refresh" size={12} />
+                </button>
+                <button
+                  title="清空历史"
+                  aria-label="清空历史"
+                  onClick={() => void apiStore.clearHistory().then(() => feedback.success("历史已清空"))}
+                >
+                  <Icon name="trash" size={12} />
+                </button>
+                <button title="关闭" aria-label="关闭" onClick={() => setHistoryOpen(false)}>
+                  <Icon name="close" size={12} />
+                </button>
+              </span>
+            </header>
+            <div class="api-history-pop-list">
+              <Show
+                when={apiStore.history().length > 0}
+                fallback={<div class="api-history-pop-empty">还没有发送记录</div>}
+              >
+                <For each={apiStore.history().slice(0, 40)}>
+                  {record => (
+                    <button class="api-history-row" onClick={() => openHistory(record)} title={`${record.method} ${record.url}`}>
+                      <span class={`api-m ${record.method.toLowerCase()}`}>{record.method.slice(0, 4)}</span>
+                      <span class="api-url-mini">{record.url.replace(/^https?:\/\//, "")}</span>
+                      <span class={`api-status-mini ${record.error ? "bad" : (record.status ?? 0) < 400 ? "ok" : "warn"}`}>
+                        {record.error ? "ERR" : record.status ?? "—"}
+                      </span>
                     </button>
                   )}
                 </For>
-              </div>
-            </Show>
+              </Show>
+            </div>
           </div>
-
-          <div class="api-url-wrap">
-            <input
-              class="field-flush"
-              value={tab().url}
-              placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/v1/users"
-              spellcheck={false}
-              aria-label="请求地址"
-              onInput={event => patch({ url: event.currentTarget.value })}
-              onFocus={() => setMethodOpen(false)}
-            />
-            <Show when={missingVars().length > 0}>
-              <span class="api-url-hint is-warn" title={`未定义的变量：${missingVars().join("、")}`}>
-                未定义 {missingVars().join("、")}
-              </span>
-            </Show>
-            <Show when={missingVars().length === 0 && resolvedPreview() !== tab().url}>
-              <span class="api-url-hint" title={resolvedPreview()}>
-                已解析变量
-              </span>
-            </Show>
-          </div>
-        </div>
-
-        <button
-          class={`api-badge-btn ${tab().dirty ? "is-dirty" : ""}`}
-          title={tab().requestId ? "保存到目录（Ctrl+S）" : "保存为新请求"}
-          onClick={() => void save()}
-        >
-          <Icon name="save" size={13} />
-          {tab().dirty ? "保存" : "已保存"}
-        </button>
-        <button class={`api-send ${tab().sending ? "is-busy" : ""}`} disabled={tab().sending} onClick={() => void send()}>
-          <Icon name="send" size={13} />
-          {tab().sending ? "发送中" : "发送"}
-        </button>
-
-        <div class="api-workspace-tools">
-          <button
-            class="api-badge-btn api-env-btn"
-            title="切换环境"
-            onClick={event => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              setEnvMenu({ x: rect.left, y: rect.bottom + 4 });
-            }}
-          >
-            <span class={`api-dot ${apiStore.activeEnvironment() ? "is-on" : ""}`} />
-            {apiStore.activeEnvironment()?.name ?? "未选择环境"}
-            <Icon name="chevronDown" size={11} />
-          </button>
-          <button
-            class={`api-badge-btn ${historyOpen() ? "is-active" : ""}`}
-            title="发送历史"
-            onClick={() => setHistoryOpen(value => !value)}
-          >
-            <Icon name="clock" size={13} />
-            历史
-          </button>
-        </div>
+        </Show>
       </div>
 
-      <Show when={historyOpen()}>
-        <div class="api-history-pop" onMouseDown={event => event.stopPropagation()}>
-          <header>
-            <strong>发送历史</strong>
-            <span class="api-history-pop-actions">
-              <button title="刷新" aria-label="刷新" onClick={() => void apiStore.loadHistory()}>
-                <Icon name="refresh" size={12} />
-              </button>
-              <button
-                title="清空历史"
-                aria-label="清空历史"
-                onClick={() => void apiStore.clearHistory().then(() => feedback.success("历史已清空"))}
-              >
-                <Icon name="trash" size={12} />
-              </button>
-              <button title="关闭" aria-label="关闭" onClick={() => setHistoryOpen(false)}>
-                <Icon name="close" size={12} />
-              </button>
-            </span>
-          </header>
-          <div class="api-history-pop-list">
-            <Show
-              when={apiStore.history().length > 0}
-              fallback={<div class="api-history-pop-empty">还没有发送记录</div>}
-            >
-              <For each={apiStore.history().slice(0, 40)}>
-                {record => (
-                  <button class="api-history-row" onClick={() => openHistory(record)} title={`${record.method} ${record.url}`}>
-                    <span class={`api-m ${record.method.toLowerCase()}`}>{record.method.slice(0, 4)}</span>
-                    <span class="api-url-mini">{record.url.replace(/^https?:\/\//, "")}</span>
-                    <span class={`api-status-mini ${record.error ? "bad" : (record.status ?? 0) < 400 ? "ok" : "warn"}`}>
-                      {record.error ? "ERR" : record.status ?? "—"}
-                    </span>
-                  </button>
-                )}
-              </For>
-            </Show>
-          </div>
-        </div>
-      </Show>
 
       <Show when={envMenu()}>
         <AssetContextMenu
@@ -617,6 +681,75 @@ export const ApiWorkspace: Component<Props> = (props) => {
         onSectionChange={section => apiStore.patchTab(tab().id, { responseSection: section })}
         onCopy={copy}
       />
+
+      <Show when={codeOpen()}>
+        <div
+          class="api-code-overlay"
+          onMouseDown={event => { if (event.target === event.currentTarget) setCodeOpen(false); }}
+        >
+          <section
+            class="api-code-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-label="生成代码"
+            tabindex={-1}
+            ref={element => window.setTimeout(() => element.focus(), 0)}
+            onKeyDown={event => { if (event.key === "Escape") setCodeOpen(false); }}
+          >
+            <header class="api-code-head">
+              <div class="api-code-title">
+                <Icon name="code" size={13} />
+                <strong>生成代码</strong>
+                <span class="api-code-target">
+                  <b>{tab().method}</b>
+                  {tab().url || "未填写请求地址"}
+                </span>
+              </div>
+              <button class="api-code-close" aria-label="关闭" title="关闭" onClick={() => setCodeOpen(false)}>
+                <Icon name="close" size={12} />
+              </button>
+            </header>
+
+            <div class="api-code-langs" role="tablist" aria-label="代码语言">
+              <For each={CODE_LANGUAGES}>
+                {item => (
+                  <button
+                    role="tab"
+                    aria-selected={codeLang() === item.value}
+                    class={codeLang() === item.value ? "is-on" : ""}
+                    title={item.hint}
+                    onClick={() => setCodeLang(item.value)}
+                  >
+                    {item.label}
+                  </button>
+                )}
+              </For>
+            </div>
+
+            <pre class="api-code-block"><code>{generatedCode()?.code ?? ""}</code></pre>
+
+            <footer class="api-code-foot">
+              <span class={`api-code-note ${generatedCode()?.unresolved.length ? "is-warn" : ""}`}>
+                <Icon name={generatedCode()?.unresolved.length ? "alert" : "info"} size={12} />
+                <Show
+                  when={generatedCode()?.unresolved.length}
+                  fallback={<span>变量已按当前环境替换，可复制后直接运行。</span>}
+                >
+                  <span>未定义的变量保留 <code>{"{{name}}"}</code>：{generatedCode()!.unresolved.join("、")}</span>
+                </Show>
+              </span>
+              <button class="api-code-copy" onClick={() => copy(generatedCode()?.code ?? "", "代码已复制到剪贴板")}>
+                <Icon name="copyPlus" size={12} />
+                复制代码
+              </button>
+            </footer>
+          </section>
+        </div>
+      </Show>
+
+      <Show when={defaultsOpen()}>
+        <ApiDefaultsDialog onClose={() => setDefaultsOpen(false)} />
+      </Show>
     </div>
   );
 };

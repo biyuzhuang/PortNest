@@ -445,6 +445,8 @@ pub async fn api_send_request(
                     value: value.to_str().unwrap_or("").to_string(),
                 });
             }
+            // gzip / br / deflate 由 reqwest 自动解码（Cargo.toml 里开了对应 feature），
+            // 这里的 bytes 已是解压后的正文，size 也是解压后的大小。
             let bytes = response.bytes().await.unwrap_or_default();
             let size = bytes.len() as i64;
             const MAX_BODY: usize = 4 * 1024 * 1024;
@@ -882,5 +884,66 @@ mod tests {
         use base64::Engine;
         let expected = base64::engine::general_purpose::STANDARD.encode(b"u:p");
         assert!(headers.iter().any(|(key, value)| key == "Authorization" && value == &format!("Basic {}", expected)));
+    }
+
+    /// 默认请求头声明了 `Accept-Encoding: gzip, deflate, br`，这里用真实 socket 起一个
+    /// 返回 gzip 的极简服务，确认 reqwest 仍会自动解码（而不是把压缩字节当正文）。
+    #[tokio::test]
+    async fn decodes_gzip_response_when_accept_encoding_is_sent() {
+        use std::io::{Read, Write};
+        use std::net::TcpListener;
+
+        const GZIP_BODY: &[u8] = &[
+            0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0xab, 0x56, 0xca, 0xcf,
+            0x56, 0xb2, 0x2a, 0x29, 0x2a, 0x4d, 0xd5, 0x51, 0xca, 0x2d, 0x4e, 0x57, 0xb2, 0x52,
+            0x4a, 0xaf, 0xca, 0x2c, 0x50, 0x48, 0x49, 0x4d, 0xce, 0x4f, 0x49, 0x4d, 0x51, 0xaa,
+            0x05, 0x00, 0x06, 0xdc, 0xd5, 0x23, 0x20, 0x00, 0x00, 0x00,
+        ];
+        const PLAIN_BODY: &str = "{\"ok\":true,\"msg\":\"gzip decoded\"}";
+
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind local server");
+        let addr = listener.local_addr().expect("local addr");
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept");
+            stream
+                .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+                .ok();
+            // 读到请求头结束即可，避免 read 阻塞
+            let mut buffer = [0u8; 1024];
+            let mut seen = Vec::new();
+            while !seen.windows(4).any(|window| window == b"\r\n\r\n") {
+                match stream.read(&mut buffer) {
+                    Ok(0) => break,
+                    Ok(read) => seen.extend_from_slice(&buffer[..read]),
+                    Err(_) => break,
+                }
+            }
+            let mut response = Vec::new();
+            response.extend_from_slice(b"HTTP/1.1 200 OK\r\n");
+            response.extend_from_slice(b"Content-Type: application/json\r\n");
+            response.extend_from_slice(b"Content-Encoding: gzip\r\n");
+            response.extend_from_slice(format!("Content-Length: {}\r\n", GZIP_BODY.len()).as_bytes());
+            response.extend_from_slice(b"Connection: close\r\n\r\n");
+            response.extend_from_slice(GZIP_BODY);
+            let _ = stream.write_all(&response);
+            let _ = stream.flush();
+        });
+
+        let client = reqwest::Client::builder()
+            .user_agent("PortNest/test")
+            .build()
+            .expect("client");
+        let response = client
+            .get(format!("http://{}/probe", addr))
+            .header("accept-encoding", "gzip, deflate, br")
+            .send()
+            .await
+            .expect("send");
+        let status = response.status().as_u16();
+        let body = response.text().await.expect("body");
+        server.join().ok();
+
+        assert_eq!(status, 200);
+        assert_eq!(body, PLAIN_BODY, "声明了 Accept-Encoding 后仍应拿到解码后的正文");
     }
 }
