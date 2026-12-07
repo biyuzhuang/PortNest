@@ -773,8 +773,13 @@ export const api = {
     return sshInvoke("open_sftp_for_shell", { shellId });
   },
 
-  async listSftpDir(sftpId: string, path: string): Promise<FileInfo[]> {
-    return sshInvoke("list_sftp_dir", { sftpId, path });
+  async listSftpDir(sftpId: string, path: string, timeoutSecs?: number): Promise<FileInfo[]> {
+    return sshInvoke("list_sftp_dir", { sftpId, path, timeoutSecs: timeoutSecs ?? null });
+  },
+
+  /** 用系统默认程序打开远程文件（先由后端下载到临时目录） */
+  async sftpOpenExternally(sftpId: string, remotePath: string): Promise<void> {
+    return sshInvoke("sftp_open_externally", { sftpId, remotePath });
   },
 
   async sftpDownload(sftpId: string, remotePath: string, localPath: string, options?: SftpTransferOptions): Promise<SftpTransferResult> {

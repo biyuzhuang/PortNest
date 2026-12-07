@@ -4,7 +4,7 @@ import {
   terminalThemes, getTerminalTheme,
   getTerminalThemePreferences, setTerminalThemePreferences, effectiveTheme, getTerminalSettings, setTerminalSettings,
   terminalBackgroundConfig, setTerminalBackgroundConfig, getEffectiveTerminalBackgroundStyle, type TerminalBackgroundStyle, type TerminalBackgroundConfig,
-  TERMINAL_FONT_SIZE_MIN, TERMINAL_FONT_SIZE_MAX, isTerminalFontSizeValid,
+  TERMINAL_FONT_SIZE_MIN, TERMINAL_FONT_SIZE_MAX, isTerminalFontSizeValid, TERMINAL_DEFAULTS_VERSION,
   type TerminalSettings,
 } from "../stores/themeStore";
 import { zoom, setUiZoom, resetUiZoom, zoomLevels, ZOOM_MIN, ZOOM_MAX, ZOOM_STEP } from "../stores/zoomStore";
@@ -13,6 +13,14 @@ import {
   type TabLabelMode, type TableCacheMode, type TextAlignMode, type ScrollMode,
 } from "../stores/databaseSettings";
 import { uiStore, type WindowCloseAction } from "../stores/uiStore";
+import {
+  DEFAULT_FILE_COLUMNS, FILE_COLUMN_OPTIONS, patchFileViewOptions, readFileViewColumns, readShowHiddenFiles,
+  subscribeFileViewOptions, writeFileViewColumns, type FileColumnKey, type FileViewColumns,
+} from "../utils/fileViewOptions";
+import {
+  getSftpSettings, setSftpSettings, SFTP_LIST_TIMEOUT_MAX, SFTP_LIST_TIMEOUT_MIN,
+  type SftpDoubleClickAction, type SftpSettings,
+} from "../utils/sftpSettings";
 import { REFRESH_OPTIONS, getOverviewSettings, setOverviewSettings } from "../stores/dashboardStore";
 import { clearTerminalBackgroundImage, loadTerminalBackgroundImage, saveTerminalBackgroundImage, terminalBackgroundImageUrl } from "../stores/terminalBackgroundStore";
 import { Icon } from "./Icon";
@@ -23,7 +31,7 @@ import { check } from "@tauri-apps/plugin-updater";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getVersion } from "@tauri-apps/api/app";
-import { save } from "@tauri-apps/plugin-dialog";
+import { save, open } from "@tauri-apps/plugin-dialog";
 import { writeTextFile } from "@tauri-apps/plugin-fs";
 import { api, type AIProviderConfig, type AIProviderModel } from "../utils/api";
 import packageInfo from "../../package.json";
@@ -285,16 +293,44 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
   const [aiSettingsMessage, setAISettingsMessage] = createSignal("");
   const [aiModelOptions, setAIModelOptions] = createSignal<string[]>([]);
   const [aiModelsLoading, setAIModelsLoading] = createSignal(false);
-  const readFileViewOptions = (): Record<string, unknown> => {
-    try { return JSON.parse(localStorage.getItem("portnest-file-view-options") || "{}"); }
-    catch { return {}; }
-  };
-  const [showHiddenFiles, setShowHiddenFiles] = createSignal(readFileViewOptions().showHidden === true);
+  const [showHiddenFiles, setShowHiddenFiles] = createSignal(readShowHiddenFiles());
   const setShowHiddenFilesPreference = (value: boolean) => {
-    const options = readFileViewOptions();
-    options.showHidden = value;
-    localStorage.setItem("portnest-file-view-options", JSON.stringify(options));
+    patchFileViewOptions({ showHidden: value });
     setShowHiddenFiles(value);
+  };
+  // 文件列表列开关与文件工作区共用同一份偏好（utils/fileViewOptions.ts）
+  const [fileColumns, setFileColumns] = createSignal<FileViewColumns>(readFileViewColumns());
+  const toggleFileColumn = (key: FileColumnKey) => {
+    if (key === "name") return; // 名称列承载行主键，不允许关闭
+    const next = { ...fileColumns(), [key]: !fileColumns()[key] };
+    setFileColumns(next);
+    writeFileViewColumns(next);
+  };
+  const resetFileColumns = () => {
+    const next = { ...DEFAULT_FILE_COLUMNS };
+    setFileColumns(next);
+    writeFileViewColumns(next);
+  };
+  const fileColumnsSummary = createMemo(() =>
+    FILE_COLUMN_OPTIONS.filter(option => fileColumns()[option.key]).map(option => option.label).join("、"),
+  );
+  // SFTP 设置：与文件管理器共用同一份 localStorage（utils/sftpSettings.ts）
+  const [sftp, setSftp] = createSignal<SftpSettings>(getSftpSettings());
+  const updateSftp = (patch: Partial<SftpSettings>) => setSftp(setSftpSettings(patch));
+  const [sftpTimeoutDraft, setSftpTimeoutDraft] = createSignal(String(getSftpSettings().listTimeoutSec));
+  const commitSftpTimeout = () => {
+    const raw = sftpTimeoutDraft().trim();
+    const numeric = Number(raw);
+    if (!raw || !Number.isFinite(numeric)) {
+      setSftpTimeoutDraft(String(sftp().listTimeoutSec));
+      return;
+    }
+    updateSftp({ listTimeoutSec: numeric });
+    setSftpTimeoutDraft(String(getSftpSettings().listTimeoutSec));
+  };
+  const chooseSftpDownloadDir = async () => {
+    const selected = await open({ multiple: false, directory: true, title: "选择默认保存目录" });
+    if (typeof selected === "string") updateSftp({ downloadDir: selected });
   };
   let importSessionsInput: HTMLInputElement | undefined;
   let imageInputRef: HTMLInputElement | undefined;
@@ -306,6 +342,11 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
     };
     window.addEventListener("storage", handleSettingsPage);
     onCleanup(() => window.removeEventListener("storage", handleSettingsPage));
+    // 文件工作区里改了列 / 隐藏文件时，设置页保持同步
+    onCleanup(subscribeFileViewOptions(() => {
+      setFileColumns(readFileViewColumns());
+      setShowHiddenFiles(readShowHiddenFiles());
+    }));
     void loadTerminalBackgroundImage(background().imageAssetId);
     void getVersion().then(setAppVersion).catch(() => setAppVersion(packageInfo.version));
     setAIConfigLoading(true);
@@ -643,10 +684,16 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
     };
     setSettings(defaults);
     setTerminalSettings(defaults);
-    const preferences = { mode: "follow" as const, lightTheme: "vscode_light", darkTheme: "vscode_dark", fixedTheme: "vscode_dark" };
+    const preferences = {
+      mode: "follow" as const,
+      lightTheme: "workbuddy_light",
+      darkTheme: "workbuddy_dark",
+      fixedTheme: "workbuddy_dark",
+      defaultsVersion: TERMINAL_DEFAULTS_VERSION,
+    };
     setThemePreferences(preferences);
     setTerminalThemePreferences(preferences);
-    setCurrentTerminalTheme("vscode_dark");
+    setCurrentTerminalTheme("workbuddy_dark");
     const nextBackground: TerminalBackgroundConfig = { style: "theme", solidColor: "#101827", imageFit: "cover", imageOpacity: 0.72, imageOverlay: 0.35, imageBlur: 0 };
     setBackground(nextBackground);
     setTerminalBackgroundConfig(nextBackground);
@@ -839,7 +886,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                     <label><span><b>缩放快捷键</b><small>按住 Ctrl 滚动鼠标滚轮，每档 {ZOOM_STEP}%</small></span>
                       <button class="settings-inline-button" onClick={() => resetUiZoom()}>恢复 {100}%</button>
                     </label>
-                    <p class="settings-appearance-note">当前 {zoom()}%，界面、终端与数据库同步缩放。</p>
+                    <p class="settings-appearance-note">当前 {zoom()}%，界面、终端与数据库同步缩放；100% 为推荐的默认观感（相当于旧版的 110%）。</p>
                   </div>
                 </section>
               </div>
@@ -937,21 +984,6 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                   <label><span><b>条纹背景</b><small>使用浅色水平条纹区分输出行</small></span><Toggle checked={terminalSettings().stripedBackground} onChange={value => updateSetting("stripedBackground", value)} /></label>
                   <label class="settings-row-unavailable"><span><b>WebGL 渲染</b><small>使用 GPU 提升终端渲染性能</small></span><DisabledToggle /></label>
                   <label><span><b>最大缓存行数</b></span><input type="number" min="100" max="100000" value={terminalSettings().scrollback} onChange={event => updateSetting("scrollback", Number(event.currentTarget.value))} /></label>
-                </div>
-              </div>
-              <h3>文件列表显示</h3>
-              <div class="settings-grid">
-                <div class="settings-card">
-                  <label><span><b>文件列表布局</b></span>
-                    <select value={uiStore.filesStacked() ? "stacked" : "side"} onChange={event => uiStore.setFilesStacked(event.currentTarget.value === "stacked")}>
-                      <option value="side">左右布局</option><option value="stacked">上下布局</option>
-                    </select>
-                  </label>
-                  <label class="settings-row-unavailable"><span><b>远程文件显示列</b></span><DisabledSelect value="名称, 大小" /></label>
-                </div>
-                <div class="settings-card">
-                  <label class="settings-row-unavailable"><span><b>本地文件显示列</b></span><DisabledSelect value="名称, 修改时间, 类型, 大小" /></label>
-                  <label><span><b>显示隐藏文件</b><small>在文件列表中显示以点开头的隐藏文件</small></span><Toggle checked={showHiddenFiles()} onChange={value => setShowHiddenFilesPreference(value)} /></label>
                 </div>
               </div>
               <h3>终端背景</h3>
@@ -1493,6 +1525,39 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                 </div>
               </div>
 
+              <h3>文件列表显示</h3>
+              <div class="settings-grid">
+                <div class="settings-card">
+                  <div class="settings-card-title"><strong>布局</strong><span>SFTP 文件工作区的排列方式</span></div>
+                  <label><span><b>文件列表布局</b><small>左右：终端与文件并排；上下：文件面板放在终端下方</small></span>
+                    <select value={uiStore.filesStacked() ? "stacked" : "side"} onChange={event => uiStore.setFilesStacked(event.currentTarget.value === "stacked")}>
+                      <option value="side">左右布局</option><option value="stacked">上下布局</option>
+                    </select>
+                  </label>
+                  <label><span><b>显示隐藏文件</b><small>在文件列表中显示以点开头的隐藏文件</small></span><Toggle checked={showHiddenFiles()} onChange={value => setShowHiddenFilesPreference(value)} /></label>
+                </div>
+                <div class="settings-card">
+                  <div class="settings-card-title"><strong>远程文件显示列</strong><span>当前：{fileColumnsSummary()}</span></div>
+                  <div class="settings-column-grid">
+                    <For each={FILE_COLUMN_OPTIONS}>{option => (
+                      <button
+                        type="button"
+                        class={`settings-column-chip ${fileColumns()[option.key] ? "on" : ""}`}
+                        aria-pressed={fileColumns()[option.key]}
+                        disabled={option.key === "name"}
+                        title={option.key === "name" ? "名称列承载文件行，不能关闭" : `显示/隐藏${option.label}列`}
+                        onClick={() => toggleFileColumn(option.key)}
+                      >
+                        <Icon name={fileColumns()[option.key] ? "check" : "plus"} size={11} />
+                        {option.label}
+                      </button>
+                    )}</For>
+                  </div>
+                  <p class="settings-note">名称列不可关闭；修改后已打开的文件列表会立即跟随更新。</p>
+                  <button class="settings-inline-button" onClick={resetFileColumns}>恢复默认列（名称、修改时间、类型、大小）</button>
+                </div>
+              </div>
+
               <h3>终端功能</h3>
               <div class="settings-grid">
                 <div class="settings-card">
@@ -1510,12 +1575,46 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3>SFTP</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <label class="settings-row-unavailable"><span><b>默认编辑器</b></span><DisabledSelect value="内置编辑器" /></label>
-                  <label class="settings-row-unavailable"><span><b>文件列表读取超时时间（秒）</b></span><DisabledSelect value="60" /></label>
+                  <div class="settings-card-title"><strong>打开方式</strong><span>双击与“编辑文本”的默认行为</span></div>
+                  <label><span><b>默认编辑器</b><small>文本文件默认用内置编辑器，还是交给系统默认程序</small></span>
+                    <select value={sftp().defaultEditor} onChange={event => updateSftp({ defaultEditor: event.currentTarget.value === "system" ? "system" : "builtin" })}>
+                      <option value="builtin">内置编辑器</option>
+                      <option value="system">系统默认程序</option>
+                    </select>
+                  </label>
+                  <label><span><b>双击打开文件逻辑</b><small>自动判断：文本按默认编辑器，其它文件用系统程序</small></span>
+                    <select value={sftp().doubleClickAction} onChange={event => updateSftp({ doubleClickAction: event.currentTarget.value as SftpDoubleClickAction })}>
+                      <option value="auto">自动判断编辑 / 打开</option>
+                      <option value="editor">始终用内置编辑器</option>
+                      <option value="system">始终用系统默认程序</option>
+                      <option value="select">仅选中，不打开</option>
+                    </select>
+                  </label>
                 </div>
                 <div class="settings-card">
-                  <label class="settings-row-unavailable"><span><b>默认保存路径</b></span><DisabledSelect value="不填写则使用默认路径" /></label>
-                  <label class="settings-row-unavailable"><span><b>双击打开文件逻辑</b></span><DisabledSelect value="自动判断编辑 / 打开" /></label>
+                  <div class="settings-card-title"><strong>存储与超时</strong><span>文件列表与下载的默认行为</span></div>
+                  <label><span><b>文件列表读取超时时间（秒）</b><small>范围 {SFTP_LIST_TIMEOUT_MIN}–{SFTP_LIST_TIMEOUT_MAX} 秒，超时后提示重新加载</small></span>
+                    <input
+                      type="number"
+                      min={SFTP_LIST_TIMEOUT_MIN}
+                      max={SFTP_LIST_TIMEOUT_MAX}
+                      step={5}
+                      value={sftpTimeoutDraft()}
+                      onInput={event => setSftpTimeoutDraft(event.currentTarget.value)}
+                      onChange={commitSftpTimeout}
+                      onBlur={commitSftpTimeout}
+                    />
+                  </label>
+                  <label class="settings-row-wide"><span><b>默认保存路径</b><small>下载 / 另存为时默认落到的目录，留空则使用系统位置</small></span>
+                    <span class="settings-path-field">
+                      <input type="text" placeholder="留空则使用系统位置" value={sftp().downloadDir} onInput={event => updateSftp({ downloadDir: event.currentTarget.value })} />
+                      <button class="settings-inline-button" onClick={() => void chooseSftpDownloadDir()}>选择…</button>
+                      <Show when={sftp().downloadDir}>
+                        <button class="settings-inline-button" onClick={() => updateSftp({ downloadDir: "" })}>清除</button>
+                      </Show>
+                    </span>
+                  </label>
+                  <p class="settings-note">超时时间只作用于目录读取；传输队列的超时与限速在文件工作区里单独设置。</p>
                 </div>
               </div>
 

@@ -1732,3 +1732,49 @@
 @media (max-width: 900px) {
   .settings-appearance-top { grid-template-columns: 1fr; }
 }
+
+/* SSH / 终端 · 远程文件显示列：点选即生效，取代过去那行禁用占位 */
+.settings-column-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 12px;
+  border-top: 1px solid var(--settings-line);
+}
+.settings-column-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 26px;
+  padding: 0 10px;
+  border: 1px solid var(--settings-line);
+  border-radius: 999px;
+  background: var(--settings-surface);
+  color: var(--settings-muted);
+  font-size: var(--fs-12);
+  cursor: pointer;
+  transition: border-color .15s ease, color .15s ease, background-color .15s ease;
+}
+.settings-column-chip.on {
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--settings-line));
+  background: color-mix(in srgb, var(--accent) 12%, var(--settings-surface));
+  color: var(--text);
+}
+.settings-column-chip:not(:disabled):hover {
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--settings-line));
+}
+.settings-column-chip:disabled { cursor: default; opacity: .78; }
+
+/* SFTP · 默认保存路径：说明占一行，输入框 + 选择/清除按钮独占下一行 */
+.settings-card label.settings-row-wide { flex-wrap: wrap; align-items: flex-start; row-gap: 8px; }
+.settings-path-field {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-bottom: 8px;
+}
+/* 路径需要完整可见，覆盖 .settings-card input 的 max-width: 62% */
+.settings-card .settings-path-field input { flex: 1 1 auto; min-width: 0; max-width: none; }
+.settings-path-field .settings-inline-button { flex: 0 0 auto; white-space: nowrap; }

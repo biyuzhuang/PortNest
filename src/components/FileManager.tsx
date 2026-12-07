@@ -7,6 +7,8 @@ import { feedback } from "../stores/feedbackStore";
 import { sessionStore } from "../stores/sessionStore";
 import { pathLinkStore } from "../stores/pathLinkStore";
 import { defaultHomePath } from "../utils/shellCwd";
+import { readFileViewColumns, readShowHiddenFiles, subscribeFileViewOptions, writeFileViewOptions, type FileColumnKey, type FileViewColumns } from "../utils/fileViewOptions";
+import { getSftpSettings, isTextLikeFile } from "../utils/sftpSettings";
 import { positionMenuAtPointer } from "../utils/menuPlacement";
 import { Icon } from "./Icon";
 import "./FileManager.css";
@@ -145,7 +147,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
   const [contextMenu, setContextMenu] = createSignal<{ x: number; y: number; file: FileInfo | null } | null>(null);
   const [showOptions, setShowOptions] = createSignal(false);
   const [showTransferCenter, setShowTransferCenter] = createSignal(true);
-  const [showHidden, setShowHidden] = createSignal(storedOptions.showHidden === true);
+  const [showHidden, setShowHidden] = createSignal(readShowHiddenFiles());
   const [transfers, setTransfers] = createSignal<Record<string, TransferProgress>>({});
   const [pendingTransfers, setPendingTransfers] = createSignal<Array<{ localId: string; direction: "upload" | "download"; fileName: string }>>([]);
   const [probePending, setProbePending] = createSignal(false);
@@ -165,14 +167,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
   const [editorSaving, setEditorSaving] = createSignal(false);
   const contextFile = createMemo(() => contextMenu()?.file ?? null);
   const linkedCwd = createMemo(() => props.sessionKey ? pathLinkStore.getCwd(props.sessionKey) : undefined);
-  const [columns, setColumns] = createSignal({
-    name: storedOptions.columns?.name !== false,
-    modified: storedOptions.columns?.modified !== false,
-    type: storedOptions.columns?.type !== false,
-    size: storedOptions.columns?.size !== false,
-    permissions: storedOptions.columns?.permissions === true,
-    owner: storedOptions.columns?.owner === true,
-  });
+  const [columns, setColumns] = createSignal<FileViewColumns>(readFileViewColumns());
   const directoryCache = new Map<string, FileInfo[]>();
   let directoryRequestId = 0;
   let unlistenProgress: (() => void) | undefined;
@@ -187,7 +182,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
 
   const homePath = () => defaultHomePath(props.connection.username);
 
-  const persistOptions = () => localStorage.setItem("portnest-file-view-options", JSON.stringify({
+  const persistOptions = () => writeFileViewOptions({
     showHidden: showHidden(),
     pathLinked: uiStore.pathLinked(),
     conflictPolicy: conflictPolicy(),
@@ -197,7 +192,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     columns: columns(),
     sortKey: sortKey(),
     sortDirection: sortDirection(),
-  }));
+  });
 
   const applyQueueConfig = async () => {
     persistOptions();
@@ -208,7 +203,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     }
   };
 
-  const toggleColumn = (key: keyof ReturnType<typeof columns>) => {
+  const toggleColumn = (key: FileColumnKey) => {
     setColumns(previous => ({ ...previous, [key]: !previous[key] }));
     persistOptions();
   };
@@ -318,7 +313,8 @@ export const FileManager: Component<FileManagerProps> = (props) => {
     }
     setError(null);
     try {
-      const entries = await api.listSftpDir(id, path);
+      const timeoutSecs = getSftpSettings().listTimeoutSec;
+      const entries = await api.listSftpDir(id, path, timeoutSecs > 0 ? timeoutSecs : undefined);
       const sortedEntries = entries.sort((a, b) => {
         if (a.is_dir !== b.is_dir) return a.is_dir ? -1 : 1;
         return a.name.localeCompare(b.name);
@@ -385,6 +381,12 @@ export const FileManager: Component<FileManagerProps> = (props) => {
   });
 
   onMount(() => {
+    // 设置页改「文件列表显示」后立刻反映到已打开的文件列表：不依赖组件重挂载
+    const unsubscribeViewOptions = subscribeFileViewOptions(() => {
+      setColumns(readFileViewColumns());
+      setShowHidden(readShowHiddenFiles());
+    });
+    onCleanup(unsubscribeViewOptions);
     void (async () => {
       if (unlistenProgress) return;
       unlistenProgress = await listen<TransferProgressPayload>("sftp-transfer-progress", (event) => {
@@ -484,8 +486,24 @@ export const FileManager: Component<FileManagerProps> = (props) => {
   const handleFileDoubleClick = (file: FileInfo) => {
     if (file.is_dir) {
       navigateTo(file.path);
-    } else {
-      void openFileInEditor(file);
+      return;
+    }
+    const settings = getSftpSettings();
+    switch (settings.doubleClickAction) {
+      case "select":
+        setSelectedFile(file);
+        return;
+      case "editor":
+        void openFileInEditor(file);
+        return;
+      case "system":
+        void openFileExternally(file);
+        return;
+      default:
+        // 自动判断：文本类按「默认编辑器」，其余（图片、压缩包、二进制…）交给系统程序
+        if (!isTextLikeFile(file.name, file.size)) void openFileExternally(file);
+        else if (settings.defaultEditor === "system") void openFileExternally(file);
+        else void openFileInEditor(file);
     }
   };
 
@@ -545,9 +563,13 @@ export const FileManager: Component<FileManagerProps> = (props) => {
       setContextMenu(null);
       return;
     }
+    // 「SFTP · 默认保存路径」为空时沿用系统上次的位置
+    const defaultDir = getSftpSettings().downloadDir.trim();
+    const joinDefaultPath = (name: string) =>
+      defaultDir ? `${defaultDir.replace(/[\\/]+$/, "")}${defaultDir.includes("\\") ? "\\" : "/"}${name}` : name;
     const selectedPath = file.is_dir
-      ? await open({ multiple: false, directory: true, title: `选择“${file.name}”的保存位置` })
-      : await save({ defaultPath: file.name, title: `下载 ${file.name}` });
+      ? await open({ multiple: false, directory: true, defaultPath: defaultDir || undefined, title: `选择“${file.name}”的保存位置` })
+      : await save({ defaultPath: joinDefaultPath(file.name), title: `下载 ${file.name}` });
     const localPath = typeof selectedPath === "string"
       ? (file.is_dir ? `${selectedPath}${selectedPath.includes("\\") ? "\\" : "/"}${file.name}` : selectedPath)
       : null;
@@ -798,6 +820,17 @@ export const FileManager: Component<FileManagerProps> = (props) => {
       refreshDirectory();
     } catch (cause) {
       feedback.error("修改权限失败: " + cause);
+    }
+  };
+
+  /** 用系统默认程序打开：后端先把文件下载到临时目录，再交给 opener */
+  const openFileExternally = async (file: FileInfo) => {
+    const id = getSftpId();
+    if (!id || file.is_dir) return;
+    try {
+      await api.sftpOpenExternally(id, file.path);
+    } catch (cause) {
+      feedback.error("用系统默认程序打开失败: " + cause);
     }
   };
 
@@ -1116,6 +1149,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
           <Show when={contextFile()}>
             <div class="context-menu-divider" />
             <Show when={!contextFile()?.is_dir}><div class="context-menu-item" onClick={openRemoteEditor}><span class="context-menu-icon"><Icon name="edit" size={13} /></span><span>编辑文本…</span></div></Show>
+            <Show when={!contextFile()?.is_dir}><div class="context-menu-item" onClick={() => { const file = contextFile(); setContextMenu(null); if (file) void openFileExternally(file); }}><span class="context-menu-icon"><Icon name="file" size={13} /></span><span>用系统默认程序打开</span></div></Show>
             <div class="context-menu-item" onClick={openPermissionEditor}><span class="context-menu-icon"><Icon name="info" size={13} /></span><span>文件属性…</span></div>
             <div class="context-menu-item danger" onClick={handleDelete}><span class="context-menu-icon"><Icon name="trash" size={13} /></span><span>删除</span></div>
           </Show>

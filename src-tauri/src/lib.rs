@@ -261,6 +261,7 @@ pub fn run() {
             commands::sftp_delete_file,
             commands::sftp_delete_dir,
             commands::sftp_rename,
+            commands::sftp_open_externally,
             commands::close_sftp,
             commands::close_sftp_independent,
             // Folder commands

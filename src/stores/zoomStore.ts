@@ -13,6 +13,15 @@ export const ZOOM_MAX = 200;
 export const ZOOM_STEP = 10;
 export const ZOOM_DEFAULT = 100;
 
+/**
+ * 显示比例与真实放大倍数的换算基准。
+ *
+ * 旧的 110% 是实际观感最合适的一档，因此把它作为新的 100%：
+ * 界面上显示的百分比 × 1.1 = 真正应用到 WebView 的缩放倍数。
+ * 其余档位（80% / 120% …）同样以这个基准等比换算，档位间隔仍是 10%。
+ */
+export const ZOOM_BASE_SCALE = 1.1;
+
 export const zoomLevels: number[] = Array.from(
   { length: (ZOOM_MAX - ZOOM_MIN) / ZOOM_STEP + 1 },
   (_, index) => ZOOM_MIN + index * ZOOM_STEP,
@@ -44,17 +53,18 @@ const isTauri = () =>
 async function applyZoom(percent: number) {
   if (typeof document === "undefined") return;
   const scale = percent / 100;
+  const effectiveScale = Number((scale * ZOOM_BASE_SCALE).toFixed(4));
   if (isTauri()) {
     try {
       const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-      await getCurrentWebview().setZoom(scale);
+      await getCurrentWebview().setZoom(effectiveScale);
       document.documentElement.style.removeProperty("zoom");
       return;
     } catch {
       // 权限未授予或 API 不可用时继续走 CSS 方案
     }
   }
-  document.documentElement.style.zoom = String(scale);
+  document.documentElement.style.zoom = String(effectiveScale);
 }
 
 export function setUiZoom(value: number) {

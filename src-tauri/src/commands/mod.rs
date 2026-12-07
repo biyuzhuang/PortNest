@@ -2639,18 +2639,70 @@ fn new_transfer_record(
 }
 
 /// 列出 SFTP 目录
+///
+/// `timeout_secs` 来自设置页「SFTP · 文件列表读取超时时间」：网络卡住或目录巨大时
+/// 不再无限等待，超时后返回可读的错误提示。传 `None` 表示不限制。
 #[tauri::command]
 pub async fn list_sftp_dir(
     state: tauri::State<'_, AppState>,
     sftp_id: String,
     path: String,
+    timeout_secs: Option<u64>,
 ) -> Result<Vec<crate::protocol::sftp::FileInfo>, String> {
     let handle = state
         .sftp_manager
         .get(&sftp_id)
         .ok_or_else(|| "SFTP 会话未找到".to_string())?;
 
-    handle.list_dir(&path).await.map_err(|e| e.to_string())
+    let listing = handle.list_dir(&path);
+    let Some(seconds) = timeout_secs.filter(|value| *value > 0) else {
+        return listing.await.map_err(|e| e.to_string());
+    };
+    match tokio::time::timeout(std::time::Duration::from_secs(seconds), listing).await {
+        Ok(result) => result.map_err(|e| e.to_string()),
+        Err(_) => Err(format!(
+            "读取目录超时（{seconds} 秒），可在 设置 → SSH / 终端 → SFTP 调整超时时间"
+        )),
+    }
+}
+
+/// 用系统默认程序打开远程文件：先下载到系统临时目录，再交给 opener 打开。
+///
+/// 设置页「SFTP · 默认编辑器」选择「系统默认程序」时走这条路径；同名文件会被
+/// 覆盖，保证每次打开都是远端最新内容。
+#[tauri::command]
+pub async fn sftp_open_externally(
+    app: tauri::AppHandle,
+    state: tauri::State<'_, AppState>,
+    sftp_id: String,
+    remote_path: String,
+) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+
+    let handle = state
+        .sftp_manager
+        .get(&sftp_id)
+        .ok_or_else(|| "SFTP 会话未找到".to_string())?;
+    let file_name = remote_path
+        .rsplit('/')
+        .find(|part| !part.is_empty())
+        .ok_or_else(|| "无法解析远程文件名".to_string())?
+        .to_string();
+    let dir = std::env::temp_dir().join("portnest-open");
+    std::fs::create_dir_all(&dir).map_err(|e| format!("创建临时目录失败: {e}"))?;
+    // 目录名带上会话前缀，避免不同服务器的同名文件互相覆盖
+    let target = dir.join(format!("{}-{}", &sftp_id[..8.min(sftp_id.len())], file_name));
+    let target_path = target.to_string_lossy().to_string();
+
+    handle
+        .download(&remote_path, &target_path, None, CancellationToken::default(), None)
+        .await
+        .map_err(|e| e.to_string())?;
+
+    app.opener()
+        .open_path(target_path, None::<&str>)
+        .map_err(|e| format!("调用系统默认程序失败: {e}"))?;
+    Ok(())
 }
 
 /// 下载文件

@@ -111,6 +111,8 @@ export interface TerminalTheme {
   cursor: string;
   cursorAccent: string;
   selectionBackground: string;
+  /** 部分主题（如 WorkBuddy）选区是深色块，需要显式给选区内文字指定颜色 */
+  selectionForeground?: string;
   black: string;
   red: string;
   green: string;
@@ -274,6 +276,68 @@ Object.assign(terminalThemes, {
   gruvbox_light: makeTheme("Gruvbox Light", "#fbf1c7", "#3c3836", { cursor: "#3c3836", cursorAccent: "#fbf1c7", selectionBackground: "#d5c4a1", black: "#3c3836", red: "#cc241d", green: "#79740e", yellow: "#b57614", blue: "#076678", magenta: "#8f3f71", cyan: "#427b58", white: "#ebdbb2", brightBlack: "#7c6f64", brightRed: "#9d0006", brightGreen: "#98971a", brightYellow: "#d79921", brightBlue: "#458588", brightMagenta: "#b16286", brightCyan: "#689d6a", brightWhite: "#f9f5d7" }),
 });
 
+/**
+ * WorkBuddy 桌面端的终端配色，色值取自它安装包里 `desktop-terminal-view` 的主题常量。
+ *
+ * 看起来舒服的原因不是某一个颜色好看，而是：
+ *  1. 底色用中性灰 #1f1f1f，不用纯黑——纯黑会让高饱和 ANSI 色显得发亮；
+ *  2. 16 色取自 GitHub Primer，明度带一致、饱和度统一压低，任意两色并排都不打架；
+ *  3. 前景是 65% 白而不是纯白，正文整体后退一层，彩色输出才跳得出来；
+ *  4. 强调色（青绿）只给光标和选区，不占 16 色槽位，视线锚点唯一。
+ */
+Object.assign(terminalThemes, {
+  workbuddy_dark: {
+    name: "WorkBuddy Dark",
+    foreground: "rgba(255, 255, 255, 0.65)",
+    background: "#1f1f1f",
+    cursor: "#22cba8",
+    cursorAccent: "#1f1f1f",
+    selectionBackground: "#22cba8",
+    selectionForeground: "#ffffff",
+    black: "#484f58",
+    red: "#ff7b72",
+    green: "#3fb950",
+    yellow: "#d29922",
+    blue: "#58a6ff",
+    magenta: "#bc8cff",
+    cyan: "#39c5cf",
+    white: "#b1bac4",
+    brightBlack: "#6e7681",
+    brightRed: "#ffa198",
+    brightGreen: "#56d364",
+    brightYellow: "#e3b341",
+    brightBlue: "#79c0ff",
+    brightMagenta: "#d2a8ff",
+    brightCyan: "#56d4dd",
+    brightWhite: "#f0f6fc",
+  },
+  workbuddy_light: {
+    name: "WorkBuddy Light",
+    foreground: "#4d4d4d",
+    background: "#ffffff",
+    cursor: "#00c29a",
+    cursorAccent: "#ffffff",
+    selectionBackground: "rgba(0, 0, 0, 0.9)",
+    selectionForeground: "#ffffff",
+    black: "#24292f",
+    red: "#cf222e",
+    green: "#116329",
+    yellow: "#4d2d00",
+    blue: "#0969da",
+    magenta: "#8250df",
+    cyan: "#1b7c83",
+    white: "#6e7781",
+    brightBlack: "#57606a",
+    brightRed: "#a40e26",
+    brightGreen: "#1a7f37",
+    brightYellow: "#633c01",
+    brightBlue: "#218bff",
+    brightMagenta: "#a475f9",
+    brightCyan: "#3192aa",
+    brightWhite: "#8c959f",
+  },
+});
+
 const terminalThemeKey = "portnest-terminal-theme";
 const TERMINAL_THEME_PREFERENCES_KEY = "portnest-terminal-theme-preferences";
 const [terminalThemeRevision, setTerminalThemeRevision] = createSignal(0);
@@ -284,15 +348,37 @@ export interface TerminalThemePreferences {
   lightTheme: string;
   darkTheme: string;
   fixedTheme: string;
+  /** 记录默认值代次，用来只迁移一次旧默认值 */
+  defaultsVersion?: number;
 }
 
+/** 2 = 默认配色从 VS Code Dark/Light 换成 WorkBuddy Dark/Light */
+export const TERMINAL_DEFAULTS_VERSION = 2;
+
 export function getTerminalThemePreferences(): TerminalThemePreferences {
-  const legacy = localStorage.getItem(terminalThemeKey) || "vscode_dark";
-  const defaults: TerminalThemePreferences = { mode: "follow", lightTheme: "vscode_light", darkTheme: legacy, fixedTheme: legacy };
+  const legacy = localStorage.getItem(terminalThemeKey) || "workbuddy_dark";
+  const defaults: TerminalThemePreferences = {
+    mode: "follow",
+    lightTheme: "workbuddy_light",
+    darkTheme: legacy,
+    fixedTheme: legacy,
+    defaultsVersion: TERMINAL_DEFAULTS_VERSION,
+  };
+  let stored: TerminalThemePreferences | null = null;
   try {
-    const stored = JSON.parse(localStorage.getItem(TERMINAL_THEME_PREFERENCES_KEY) || "null");
-    return stored ? { ...defaults, ...stored } : defaults;
-  } catch { return defaults; }
+    stored = JSON.parse(localStorage.getItem(TERMINAL_THEME_PREFERENCES_KEY) || "null");
+  } catch { stored = null; }
+  if (!stored) return defaults;
+  // 老版本默认值是 vscode_light / vscode_dark：只有仍停在旧默认上的人才跟着新默认走，
+  // 自选过配色的人保持原样。迁移结果立刻写回，避免下次读取重复判断。
+  if ((stored.defaultsVersion ?? 1) < TERMINAL_DEFAULTS_VERSION) {
+    if (stored.lightTheme === "vscode_light") stored.lightTheme = "workbuddy_light";
+    if (stored.darkTheme === "vscode_dark") stored.darkTheme = "workbuddy_dark";
+    if (stored.fixedTheme === "vscode_dark") stored.fixedTheme = "workbuddy_dark";
+    stored.defaultsVersion = TERMINAL_DEFAULTS_VERSION;
+    localStorage.setItem(TERMINAL_THEME_PREFERENCES_KEY, JSON.stringify(stored));
+  }
+  return { ...defaults, ...stored };
 }
 
 export function setTerminalThemePreferences(preferences: TerminalThemePreferences) {
@@ -317,7 +403,37 @@ export function setTerminalTheme(name: string) {
 }
 
 export function getTerminalThemeConfig(): TerminalTheme {
-  return terminalThemes[getTerminalTheme()] || terminalThemes.vscode_dark;
+  return terminalThemes[getTerminalTheme()] || terminalThemes.workbuddy_dark;
+}
+
+/** 相对亮度（WCAG），用来判断某个背景色是深还是浅 */
+export const relativeLuminance = (hex: string) => {
+  const value = Number.parseInt(hex.replace("#", ""), 16);
+  if (!Number.isFinite(value)) return 0;
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map(channel => {
+    const scaled = channel / 255;
+    return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+};
+
+/**
+ * 本地终端的配色修正 —— 只作用于本地终端，SSH 会话保持主题原样。
+ *
+ * 要修的两处都来自 Windows 上的 PowerShell：
+ *  1. PSReadLine 用 ANSI 白色给「正在输入的命令」染色，而浅色主题沿用了深色主题的
+ *     white / brightWhite（#e0e0e0 / #ffffff），浅底上等于白纸白字；
+ *  2. Get-ChildItem 给目录名加的是「蓝底 + 加粗、前景不重置」（44;1m），黑字压在
+ *     原蓝色上只有 3.65:1，糊成一块。
+ * 因此浅色底时把这两个白槽位换成深色、把蓝提亮一档（黑字压底 4.20:1，蓝字压白底
+ * 仍有 5.00:1）。深色底上这三个颜色本来就清晰，直接返回原配色。
+ */
+export function localTerminalTheme(theme: TerminalTheme, lightBackground: boolean): TerminalTheme {
+  const isLight = lightBackground || relativeLuminance(theme.background) > 0.5;
+  if (!isLight) return theme;
+  // 本身已经是浅底配色（brightWhite 比底色更深）就不要再改一遍，例如 WorkBuddy Light
+  if (relativeLuminance(theme.brightWhite) < 0.5) return theme;
+  return { ...theme, white: "#6e7681", brightWhite: "#1f2328", blue: "#2b6cd4" };
 }
 
 // Terminal behavior settings

@@ -6,7 +6,7 @@ import { WebLinksAddon } from "@xterm/addon-web-links";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import "@xterm/xterm/css/xterm.css";
 import { api, localShellDisplayName, parseLocalProfile, ConnectionRecord, SshApiError } from "../utils/api";
-import { getTerminalThemeConfig, getTerminalSettings, getEffectiveTerminalBackgroundStyle, terminalBackgroundConfig, appearanceRevision, terminalSettingsRevision, terminalThemeRevision } from "../stores/themeStore";
+import { getTerminalThemeConfig, localTerminalTheme, relativeLuminance, getTerminalSettings, getEffectiveTerminalBackgroundStyle, terminalBackgroundConfig, appearanceRevision, terminalSettingsRevision, terminalThemeRevision } from "../stores/themeStore";
 import { loadTerminalBackgroundImage, terminalBackgroundImageUrl } from "../stores/terminalBackgroundStore";
 import { sessionStore } from "../stores/sessionStore";
 import { pathLinkStore } from "../stores/pathLinkStore";
@@ -245,17 +245,28 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
       terminalStates.delete(sessionKey);
     }
 
-    const themeConfig = getTerminalThemeConfig();
     const backgroundStyle = effectiveBackgroundStyle();
     const backgroundConfig = terminalBackgroundConfig();
     const settings = getTerminalSettings();
+    const baseTheme = getTerminalThemeConfig();
     const terminalBackground = isLayerBackground(backgroundStyle) || settings.stripedBackground
       ? "#00000000"
       : backgroundStyle === "solid_light" ? "#ffffff"
       : backgroundStyle === "solid_dark" ? "#1e1e1e"
       : backgroundStyle === "solid" ? backgroundConfig.solidColor
-      : themeConfig.background;
-    const terminalForeground = isLightBackground(backgroundStyle)
+      : baseTheme.background;
+    // 「条纹背景」只是叠在主题底色上的 10% 灰度，真正的底色仍然是主题背景色
+    const surfaceColor = isLayerBackground(backgroundStyle)
+      ? terminalBackground
+      : settings.stripedBackground ? baseTheme.background : terminalBackground;
+    const lightTerminal = isLightBackground(backgroundStyle) || relativeLuminance(surfaceColor) > 0.5;
+    // 只在本地终端上修白色/蓝色两处可读性问题（PowerShell 专用），SSH 保持主题原样
+    const themeConfig = props.connection.protocol === "local"
+      ? localTerminalTheme(baseTheme, lightTerminal)
+      : baseTheme;
+    // 主题自带浅底配色时（如 WorkBuddy Light）用它自己的前景色，不要一律压成 #111827
+    const themeIsLight = relativeLuminance(themeConfig.background) > 0.5;
+    const terminalForeground = isLightBackground(backgroundStyle) && !themeIsLight
       ? "#111827"
       : themeConfig.foreground;
     const cursorColors = terminalCursorColors(
@@ -277,6 +288,7 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
         cursor: cursorColors.cursor,
         cursorAccent: cursorColors.cursorAccent,
         selectionBackground: themeConfig.selectionBackground,
+        ...(themeConfig.selectionForeground ? { selectionForeground: themeConfig.selectionForeground } : {}),
         black: themeConfig.black,
         red: themeConfig.red,
         green: themeConfig.green,
@@ -297,6 +309,8 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
       cursorBlink: true,
       cursorStyle: "block",
       scrollback: settings.scrollback,
+      // 浅色底上「加粗就切到亮色槽位」会让文字更淡（dircolors 的 01;34 目录名正是这条），关掉
+      drawBoldTextInBrightColors: !lightTerminal,
       // SSH PTYs already provide the cursor movement they need. Rewriting every
       // LF as CRLF corrupts cursor positioning in full-screen programs such as vi.
       convertEol: false,
@@ -322,10 +336,15 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
       if (!getTerminalSettings().highlightEnhancement || !terminal.element?.isConnected) return;
       const buffer = terminal.buffer.active;
       if (buffer.type !== "normal") return;
-      const theme = getTerminalThemeConfig();
+      // 用当前实际生效的配色（含浅底修正），否则换主题后装饰还停在旧颜色上
+      const liveTheme = terminal.options.theme;
+      const commandColor = liveTheme?.cyan ?? "#39c5cf";
+      const pathColor = liveTheme?.blue ?? "#58a6ff";
       const cursorLine = buffer.baseY + buffer.cursorY;
       for (let row = 0; row < terminal.rows; row += 1) {
         const lineIndex = buffer.viewportY + row;
+        // 正在输入的这一行不染色，否则一条命令会一半命令色一半路径色，看着像渲染错乱
+        if (lineIndex >= cursorLine) continue;
         const line = buffer.getLine(lineIndex);
         if (!line) continue;
         const text = line.translateToString(true);
@@ -339,7 +358,7 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
               marker,
               x: range.start,
               width: Math.max(1, Math.min(range.length, terminal.cols - range.start)),
-              foregroundColor: range.kind === "path" ? theme.blue : theme.cyan,
+              foregroundColor: range.kind === "path" ? pathColor : commandColor,
               layer: "top",
             });
             if (decoration) highlightDecorations.push(decoration);
@@ -708,19 +727,31 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
     setTerminalSettingsSnapshot(settings);
     const state = props.sessionKey ? terminalStates.get(props.sessionKey) : undefined;
     if (!state) return;
-    const theme = getTerminalThemeConfig();
+    const baseTheme = getTerminalThemeConfig();
+    const background = isLayerBackground(style) || settings.stripedBackground ? "#00000000"
+      : style === "solid_light" ? "#ffffff"
+      : style === "solid_dark" ? "#1e1e1e"
+      : style === "solid" ? backgroundConfig.solidColor
+      : baseTheme.background;
+    // 与建终端时同一套判断：条纹只是叠色，底色仍按主题背景算
+    const surfaceColor = isLayerBackground(style)
+      ? background
+      : settings.stripedBackground ? baseTheme.background : background;
+    const lightTerminal = isLightBackground(style) || relativeLuminance(surfaceColor) > 0.5;
+    // 与建终端时同一套判断：只有本地终端在浅色底上才修正 white / brightWhite / blue
+    const theme = props.connection.protocol === "local"
+      ? localTerminalTheme(baseTheme, lightTerminal)
+      : baseTheme;
+    const themeIsLight = relativeLuminance(theme.background) > 0.5;
     const cursorColors = terminalCursorColors(style, theme.cursor, theme.cursorAccent);
     state.terminal.options.theme = {
       ...theme,
-      background: isLayerBackground(style) || settings.stripedBackground ? "#00000000"
-        : style === "solid_light" ? "#ffffff"
-        : style === "solid_dark" ? "#1e1e1e"
-        : style === "solid" ? backgroundConfig.solidColor
-        : theme.background,
-      foreground: isLightBackground(style) ? "#111827" : theme.foreground,
+      background,
+      foreground: isLightBackground(style) && !themeIsLight ? "#111827" : theme.foreground,
       cursor: cursorColors.cursor,
       cursorAccent: cursorColors.cursorAccent,
     };
+    state.terminal.options.drawBoldTextInBrightColors = !lightTerminal;
     state.terminal.options.fontFamily = settings.fontFamily;
     state.terminal.options.fontSize = settings.fontSize;
     state.terminal.options.lineHeight = settings.lineHeight;

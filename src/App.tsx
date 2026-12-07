@@ -486,6 +486,10 @@ const App: Component = () => {
   const createSession = (conn: ConnectionRecord) => {
     const newSession = sessionStore.create(conn, "connecting");
     setAssetListActive(false);
+    // 接口请求标签和工作区标签共用同一条轨道：新建/切入工作区会话时必须
+    // 释放接口的 activeTabId，否则主区会继续渲染接口详情，看起来像「点开了别的资产
+    // 但标签还是这个接口」。
+    apiStore.setActiveTabId(null);
     return newSession.id;
   };
 
@@ -555,6 +559,7 @@ const App: Component = () => {
     };
     const session = sessionStore.create(record, "connecting", { transient: true, localProfile: {} });
     setAssetListActive(false);
+    apiStore.setActiveTabId(null);
     void openShellForSession(session.id, record).catch(error => {
       console.error("打开本地终端失败:", error);
       sessionStore.update(session.id, { status: "error", error: String(error), shellId: undefined });
@@ -570,6 +575,7 @@ const App: Component = () => {
     if (!existing) return false;
     setActiveSessionId(existing.id);
     setAssetListActive(false);
+    apiStore.setActiveTabId(null);
     if (existing.status === "connected" || existing.status === "connecting") return true;
     sessionStore.update(existing.id, { status: "connecting", error: undefined, viewMode: "database" });
     dbStatusStore.markConnecting(conn.id);
