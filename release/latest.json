@@ -1,11 +1,11 @@
 {
-  "version": "0.7.0",
-  "notes": "数据库工作区按 Navicat 交互重做：对象树、表数据页、表设计器、SQL 查询与结果区；表节点右键导入/导出 SQL、CSV、Excel；右键菜单自动回弹与点空白关闭；数据库设置分组并新增显示编码、单击展开信息栏；新增霜白皮肤与全局界面缩放。",
-  "pub_date": "2026-11-26T09:20:07Z",
+  "version": "0.9.0",
+  "notes": "接口调用转入正式可用：新建请求默认配置、默认参数总览、cURL / Java / JavaScript / Python 代码生成、gzip 与 brotli 解码；终端新增 WorkBuddy Dark / Light 配色并修正浅底可读性；SFTP 默认编辑器、读取超时、默认保存路径、双击打开逻辑四项设置启用；文件列表显示列可配置；整体缩放 100% 对齐旧版 110% 观感。",
+  "pub_date": "2026-12-08T03:38:04Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVlByRFRrV0cxeFNqSkVWbkw5ejhiTTJSL1NENUNjeWVsaVZwdFhVN3RtR2ZXWm1VSmxKWktuREpMaHlaSWc5VllPNzhIVzY0aFVCTUlWWVFYZklZY1NpRm1GVTc5NEFZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk1Njg0NzgwCWZpbGU6UG9ydE5lc3RfMC43LjBfeDY0LXNldHVwLmV4ZQp2YkN6MjRUd3A1MGZTVGplVDBqZWNmUTRTSjN2RzFjKzFQMU5HMEJzVHZPZHdqRWgycjRsdHJGdWRWaCtHYnluaXRhVU1vS0pWaTNvejRjTTlEdmREZz09Cg==",
-      "url": "https://github.com/biyuzhuang/PortNest/releases/download/v0.7.0/PortNest_0.7.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVlByRFRrV0cxeFZ5ZUlDZzZRZE1yU2E0L3JsOFNIaW94ejh1elJIT2w1Z3E0Q29FSU8xMUF3K1NQTlFTOTR2MHgwWnpuVEZGTUNuYkdsTVk0VFg2dmdDa1hFcys3S0EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzAxMDY0CWZpbGU6UG9ydE5lc3RfMC45LjBfeDY0LXNldHVwLmV4ZQo0aGp6QkhEVTBiZTN6cjhCQ2lKZzBDZFZXY2tpQWlKM0lrYzF6bzNjYmMwY3J3eEs3cmRENk5LS0dURkxUbUNsUmF3SnlGbVc4VHpXSHNueGlhVWRBUT09Cg==",
+      "url": "https://github.com/biyuzhuang/PortNest/releases/download/v0.9.0/PortNest_0.9.0_x64-setup.exe"
     }
   }
 }
