@@ -1,0 +1,160 @@
+/* =============================================================================
+   PortNest — Level 3 彩区（color zones）
+   design/DESIGN-SPEC.md §3.1 · 采纳于 2026-12-10
+
+   纯加法层：只在既有组件上叠加彩色装饰，不改写任何既有规则与色值。
+   在 src/index.tsx 中最后加载（styles/unified.css 之后）。
+   回滚：移除 index.tsx 里本文件的 import 即可，界面回到 Level 0。
+
+   约束（与 §3.1 一致）：
+     · 彩色只承载图形 / 淡底 / 细条，不进入文字；
+     · 模块色是固定常量层，不随 data-skin 变化，只随 data-theme 提亮；
+     · 列表行 / 标签 / 树节点的选中仍严格用 --accent（§3 原则 3）；
+     · 状态 pill 与 status-dot 保持语义色，不参与模块色。
+   ============================================================================= */
+
+/* 1. 作用域：把当前模块色写入局部变量 --c --------------------------------- */
+:root { --c: var(--module-default, #5a4be0); }
+
+[data-module="assets"]   { --c: var(--module-assets); }
+[data-module="terminal"] { --c: var(--module-terminal); }
+[data-module="database"] { --c: var(--module-database); }
+[data-module="api"]      { --c: var(--module-api); }
+[data-module="ai"]       { --c: var(--module-ai); }
+
+/* 工作区根容器：用已存在的类名映射，组件无需打标记 */
+.sidebar,
+.asset-workspace,
+.session-asset-list        { --c: var(--module-assets); }
+.right-panel,
+.file-manager,
+.workspace-drawer          { --c: var(--module-terminal); }
+.db-workspace              { --c: var(--module-database); }
+.api-workspace-tools,
+.api-empty, .api-empty-recent,
+.api-history-pop-empty,
+.api-defaults-empty,
+.api-hint                  { --c: var(--module-api); }
+.ai-chat-area,
+.ai-conversation-drawer,
+.ai-setup-card,
+.ai-empty-state, .ai-model-empty,
+.ai-provider-empty, .ai-config-empty,
+.ai-preset-empty           { --c: var(--module-ai); }
+
+/* 标签类型色条：协议 / 类型色。深色由 data-theme 提亮。 */
+:root {
+  --zone-mysql: #d75b92;
+  --zone-postgresql: #397ad4;
+  --zone-highgo: #14776e;
+  --zone-local: #1e9e68;
+  --zone-docker: #1d8fe1;
+  --zone-ssh: #159ca8;
+  --zone-api: #e09a12;
+}
+:root[data-theme="dark"] {
+  --zone-mysql: #f08ab8;
+  --zone-postgresql: #79b8ff;
+  --zone-highgo: #4fd1c5;
+  --zone-local: #4fd6a0;
+  --zone-docker: #6fc0f5;
+  --zone-ssh: #56cfc9;
+  --zone-api: #f0b44e;
+}
+[data-kind="mysql"]        { --c: var(--zone-mysql); }
+[data-kind="postgresql"]   { --c: var(--zone-postgresql); }
+[data-kind="highgo"]       { --c: var(--zone-highgo); }
+[data-kind="local"]        { --c: var(--zone-local); }
+[data-kind="docker"]       { --c: var(--zone-docker); }
+[data-kind="ssh"]          { --c: var(--zone-ssh); }
+[data-kind="terminal"]     { --c: var(--zone-ssh); }
+[data-kind="database"]     { --c: var(--zone-postgresql); }
+[data-kind="api"]          { --c: var(--zone-api); }
+
+/* 2. 导轨：五个模块各自的激活色。
+      导轨激活项表达「当前在哪个工作区」（模块标识），不是列表选中态；
+      文字标签保持中性墨色，只有底色与左侧 2px 标识条着色。 */
+.module-rail-btn[data-module].active {
+  color: var(--text-1);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+  box-shadow: inset 2px 0 0 var(--c);
+}
+.module-rail-btn[data-module].active small { color: var(--text-1); font-weight: 600; }
+.module-rail-btn[data-module]:not(.active):hover {
+  background: color-mix(in srgb, var(--c) 8%, transparent);
+}
+
+/* 3. 资产树：分组标题色块 + 计数徽标淡底（文字保持 --text-2） -------------- */
+.nav-section-title::before {
+  content: "";
+  flex: 0 0 3px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c);
+}
+.conn-count,
+.folder-count {
+  color: var(--text-2);
+  background: color-mix(in srgb, var(--c) 15%, transparent);
+}
+
+/* 4. 面板标题图标井 --------------------------------------------------------- */
+.asset-list-icon {
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 13%, transparent);
+}
+
+/* 5. 工具栏图标按钮：淡彩井 + 彩色线条图标。
+      :not(.active) 保证选中态仍由 --accent 表达，不被模块色替代。 */
+.asset-icon-button:not(.asset-primary):not(.active),
+.toolbar-btn:not(.active),
+.nav-btn:not(.active) {
+  background: color-mix(in srgb, var(--c) 10%, transparent);
+}
+.asset-icon-button:not(.asset-primary):not(.active) svg,
+.toolbar-btn:not(.active) svg,
+.nav-btn:not(.active) svg {
+  color: var(--c);
+}
+.asset-icon-button:not(.asset-primary):not(.active):hover,
+.toolbar-btn:not(.active):hover,
+.nav-btn:not(.active):hover:not(:disabled) {
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+}
+
+/* 6. 标签类型色条：只是类型标识，不承担选中语义，不改底部 accent 选中条 --- */
+.session-tab[data-kind]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--c);
+  pointer-events: none;
+}
+
+/* 7. 空状态图标井：box-shadow 光晕，零布局影响 ---------------------------- */
+:is(.asset-empty, .right-panel-empty, .ai-empty-state, .ai-model-empty,
+    .ai-provider-empty, .ai-config-empty, .ai-preset-empty,
+    .api-empty, .api-empty-recent, .api-history-pop-empty, .api-defaults-empty,
+    .db-empty, .db-grid-empty, .db-obj-empty, .db-info-empty,
+    .db-object-props-empty, .db-tree-empty, .db-filters-empty,
+    .key-picker-empty, .quick-switcher-empty, .status-empty,
+    .templates-empty) > :is(svg, [data-cicon]) {
+  border-radius: var(--r-sm);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--c) 14%, transparent);
+}
+
+/* 8. 深色：彩底略提浓度，避免被深底吞掉 ---------------------------------- */
+:root[data-theme="dark"] .conn-count,
+:root[data-theme="dark"] .folder-count {
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+}
+:root[data-theme="dark"] .asset-icon-button:not(.asset-primary):not(.active),
+:root[data-theme="dark"] .toolbar-btn:not(.active),
+:root[data-theme="dark"] .nav-btn:not(.active) {
+  background: color-mix(in srgb, var(--c) 14%, transparent);
+}

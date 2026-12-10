@@ -14,7 +14,6 @@
 | `DESIGN-SPEC.md` | 主文档 |
 | `mockup.html` | 可交互静态预览 |
 | `contrast-report.md` | 176 组对比度实测（4 皮肤 × 2 主题 × 22 项） |
-| `shots/` | mockup 的渲染图 |
 | `tools/contrast.py` | 配色校验：`python tools/contrast.py`（改色后必跑） |
 | `tools/render.ps1` | 重新渲染全部截图：`pwsh tools/render.ps1` |
 | `tools/audit_css.py` | 统计现有 CSS 的设计值离散度 |

@@ -153,13 +153,13 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
   };
 
   return (
-    <div class="modal-overlay session-transfer-overlay" onClick={props.onClose}>
-      <div class="session-transfer-modal" onClick={event => event.stopPropagation()}>
+    <div class="modal-overlay session-transfer-overlay" role="presentation" onClick={props.onClose}>
+      <div class="session-transfer-modal" role="dialog" aria-modal="true" aria-labelledby="session-transfer-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); props.onClose(); } }}>
         <header class="session-transfer-header">
           <div class="session-transfer-heading">
             <span class="session-transfer-hero-icon"><Icon name="transfer" size={21} /></span>
             <div>
-              <h2>会话迁移中心</h2>
+              <h2 id="session-transfer-title">会话迁移中心</h2>
               <p>在 PortNest 与其他 SSH 客户端之间安全迁移连接与文件夹。</p>
             </div>
           </div>

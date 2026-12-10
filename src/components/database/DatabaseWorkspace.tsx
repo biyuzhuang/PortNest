@@ -932,7 +932,7 @@ export const DatabaseWorkspace: Component<Props> = props => {
   });
 
   return (
-    <div class="db-workspace" onClick={() => state.setMenu(null)} onContextMenu={event => {
+    <div class="db-workspace" role="presentation" onClick={() => state.setMenu(null)} onContextMenu={event => {
       event.preventDefault();
       state.setMenu({ x: event.clientX, y: event.clientY, kind: "workspace" });
     }}>
@@ -972,7 +972,7 @@ export const DatabaseWorkspace: Component<Props> = props => {
         />
 
         <Show when={state.error()}>
-          <div class="db-error">
+          <div class="db-error" role="alert">
             <Icon name="alert" size={14} />
             <span>{state.error()}</span>
             <button class="db-icon-btn" aria-label="关闭错误提示" onClick={() => state.setError("")}><Icon name="close" size={14} /></button>
@@ -1084,8 +1084,8 @@ export const DatabaseWorkspace: Component<Props> = props => {
       </main>
 
       <Show when={ddlView()}>
-        <div class="db-drawer-scrim" onClick={() => setDdlView(null)} />
-        <aside class="db-drawer" role="dialog" aria-label="建表语句">
+        <div class="db-drawer-scrim" aria-hidden="true" onClick={() => setDdlView(null)} />
+        <aside class="db-drawer" role="dialog" aria-modal="true" aria-label="建表语句">
           <header>
             <div><strong>建表语句</strong><small>{ddlView()!.database} / {ddlView()!.table}</small></div>
             <button class="db-icon-btn" aria-label="关闭" title="关闭" onClick={() => setDdlView(null)}><Icon name="close" size={16} /></button>
@@ -1132,7 +1132,7 @@ export const DatabaseWorkspace: Component<Props> = props => {
           const value = createDialog()!;
           const selected = state.charsets().find(item => item.name === value.charset);
           return <div class="db-dialog-backdrop">
-            <div class="db-dialog" role="dialog" aria-label="新建数据库">
+            <div class="db-dialog" role="dialog" aria-modal="true" aria-label="新建数据库">
               <h2>新建数据库</h2>
               <label class="db-field-line"><span>数据库名称</span><input class="db-input" autofocus value={value.name} onInput={event => setCreateDialog({ ...value, name: event.currentTarget.value, error: "" })} /></label>
               <label class="db-field-line"><span>字符集</span>
@@ -1148,7 +1148,7 @@ export const DatabaseWorkspace: Component<Props> = props => {
                   <For each={selected?.collations || []}>{item => <option value={item}>{item}</option>}</For>
                 </select>
               </label>
-              <Show when={value.error}><p class="db-dialog-error">{value.error}</p></Show>
+              <Show when={value.error}><p class="db-dialog-error" role="alert">{value.error}</p></Show>
               <footer>
                 <button class="db-btn" onClick={() => setCreateDialog(null)}>取消</button>
                 <button class="db-btn is-primary" disabled={state.loading()} onClick={() => void submitCreateDatabase()}>{state.loading() ? "创建中…" : "创建"}</button>
@@ -1162,7 +1162,7 @@ export const DatabaseWorkspace: Component<Props> = props => {
         {() => {
           const value = importDialog()!;
           return <div class="db-dialog-backdrop">
-            <div class="db-dialog" role="dialog" aria-label="导入 SQL 文件">
+            <div class="db-dialog" role="dialog" aria-modal="true" aria-label="导入 SQL 文件">
               <h2>导入 SQL 文件</h2>
               <label class="db-field-line"><span>文件</span><input class="db-input" value={value.path} readOnly /></label>
               <label class="db-field-line"><span>默认数据库</span>
@@ -1323,6 +1323,7 @@ const ContextMenu: Component<{ menu: ContextMenuState; databaseLabel: string; on
       onMouseOver={adjustSubmenu}
       onFocusIn={adjustSubmenu}
       role="menu"
+      aria-label="数据库操作菜单"
     >
       <Show when={props.menu.kind === "workspace"}>
         <button onClick={() => run(() => props.actions.createDatabase())}>新建数据库</button>

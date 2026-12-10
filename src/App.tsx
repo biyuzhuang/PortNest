@@ -33,6 +33,7 @@ import { initTheme, getTerminalSettings } from "./stores/themeStore";
 import { sessionStore, type SessionTab } from "./stores/sessionStore";
 import { dbStatusStore } from "./stores/dbStatusStore";
 import { uiStore } from "./stores/uiStore";
+import { tabSettings, initTabSettings, tabActivity, clearTabActivity } from "./stores/tabSettings";
 import { aiContextStore } from "./stores/aiContextStore";
 import { feedback } from "./stores/feedbackStore";
 import { api, isDatabaseProtocol, parseLocalProfile, ProtocolInfo, SshApiError, type ConnectionRecord, type ConnectionConfig, type TunnelRuntimeInfo } from "./utils/api";
@@ -344,16 +345,17 @@ const App: Component = () => {
       try { setAppVersion(await getVersion()); } catch (error) { console.warn("[version] unable to read runtime version", error); }
     }
     initTheme();
+    initTabSettings();
 
     if (!isTauriRuntime()) {
       setProtocols([{ id: "ssh", name: "SSH" }, { id: "local", name: "本地终端" }, { id: "mysql", name: "MySQL" }, { id: "postgresql", name: "PostgreSQL" }, { id: "highgo", name: "HighGo 瀚高数据库" }]);
-      sessionStore.hydrate([]);
+      sessionStore.hydrate([], tabSettings().restoreTabsOnStartup);
       return;
     }
 
     // Load connections from database first
     await connectionStore.loadConnections();
-    sessionStore.hydrate(connectionStore.state.connections);
+    sessionStore.hydrate(connectionStore.state.connections, tabSettings().restoreTabsOnStartup);
 
     try {
       const supportedProtocols = await api.getProtocols();
@@ -711,11 +713,17 @@ const App: Component = () => {
 
   // 关闭会话前的二次确认：终端、SSH 标签与数据库连接共用同一策略，
   // 避免误触导致正在执行的命令、文件传输或未提交事务被中断。
-  // 已经断开/报错的会话只是移除标签，不再打扰用户。
+  // 已断开 / 报错 / 从上次工作区恢复但尚未连接，以及数据库连接已失效的标签，
+  // 都没有正在执行的工作，只是移除标签，不再打扰用户。
   const confirmClose = async (targets: SessionTab[]): Promise<boolean> => {
     if (targets.length === 0) return true;
     if (!getTerminalSettings().confirmBeforeClose) return true;
-    const live = targets.filter(item => item.status !== "disconnected" && item.status !== "error");
+    const live = targets.filter(item => {
+      if (item.status === "disconnected" || item.status === "error" || item.status === "restored") return false;
+      // 数据库探活失败时 session.status 仍为 connected，但连接实际上已经不可用
+      if (isDatabaseProtocol(item.connection.protocol) && dbStatusStore.status(item.connection.id) === "degraded") return false;
+      return true;
+    });
     if (live.length === 0) return true;
     const names = live.map(item => item.displayName || item.connection.name);
     if (live.length === 1) {
@@ -751,6 +759,7 @@ const App: Component = () => {
     const currentSessions = sessions();
     const session = currentSessions.find(s => s.id === sessionId);
     if (session && !(await confirmClose([session]))) return;
+    clearTabActivity(sessionId);
     const closingIndex = currentSessions.findIndex(s => s.id === sessionId);
     const closingActive = activeSessionId() === sessionId;
     const newSessions = currentSessions.filter(s => s.id !== sessionId);
@@ -943,6 +952,7 @@ const App: Component = () => {
   };
 
   const handleSwitchSession = (sessionId: string) => {
+    clearTabActivity(sessionId);
     setActiveSessionId(sessionId);
     setAssetListActive(false);
     setApiTabMenu(null);
@@ -1079,6 +1089,11 @@ const App: Component = () => {
         method: seed.method,
         url: seed.url,
         collectionId: seed.collectionId,
+        params: seed.params,
+        headers: seed.headers,
+        body: seed.body,
+        bodyType: seed.bodyType,
+        auth: seed.auth,
       });
       setShowForm(false);
       setEditingConnection(null);
@@ -1298,7 +1313,7 @@ const App: Component = () => {
                   <span class="app-menu-shortcut">Alt+F4</span>
                 </button>
               </div>
-              <div class="app-menu-overlay" onClick={() => setShowAppMenu(false)} />
+              <div class="app-menu-overlay" aria-hidden="true" onClick={() => setShowAppMenu(false)} />
             </Show>
           </div>
           <div class="titlebar-window-controls">
@@ -1345,7 +1360,7 @@ const App: Component = () => {
             onDelete={handleDelete}
             onDeleteMany={handleDeleteMany}
             onNewConnection={handleNewConnection}
-            onNewFolder={() => handleNewFolder()}
+            onNewFolder={handleNewFolder}
             onOpenTransfer={() => setShowSessionTransfer(true)}
             onOpenApiRequest={handleOpenApiRequest}
           />
@@ -1354,10 +1369,16 @@ const App: Component = () => {
 
       <Show when={sessions().length > 0 || apiTabs().length > 0}>
         <main class="main-content with-tabs">
-          <div class="session-header">
-            <div class="session-tabs">
+          <div class={`session-header ${tabSettings().multiRowTabs ? "multi-row" : ""}`}>
+            <div
+              class={`session-tabs ${tabSettings().multiRowTabs ? "multi-row" : ""} ${tabSettings().autoShrinkTabs ? "auto-shrink" : ""}`}
+              role="tablist"
+              aria-label="会话标签"
+            >
               <button
                 class={`session-list-tab ${assetListActive() && !apiActive() ? "active" : ""}`}
+                role="tab"
+                aria-selected={assetListActive() && !apiActive()}
                 title="资产列表"
                 aria-label="资产列表"
                 onClick={() => {
@@ -1372,8 +1393,24 @@ const App: Component = () => {
                   const isActive = () => activeSessionId() === session.id;
                   return (
                     <div
-                      class={`session-tab ${isActive() ? "active" : ""}`}
+                      class={`session-tab ${isActive() ? "active" : ""} ${tabSettings().tabActivityFlash && !isActive() && tabActivity()[session.id] ? "has-activity" : ""}`}
+                      data-kind={session.connection.protocol}
+                      role="tab"
+                      tabIndex={0}
+                      aria-selected={isActive()}
                       onClick={() => handleSwitchSession(session.id)}
+                      onKeyDown={event => {
+                        if (event.target !== event.currentTarget) return;
+                        if (event.key === "Enter" || event.key === " ") {
+                          event.preventDefault();
+                          handleSwitchSession(session.id);
+                        }
+                      }}
+                      onAuxClick={event => {
+                        if (event.button !== 1 || !tabSettings().middleClickCloseTab) return;
+                        event.preventDefault();
+                        void handleCloseSession(session.id);
+                      }}
                       onContextMenu={(e) => handleTabContextMenu(e, session.id)}
                     >
                       <Show when={session.pinned}>
@@ -1408,7 +1445,24 @@ const App: Component = () => {
                 {(tab) => (
                   <div
                     class={`session-tab api-tab ${apiStore.activeTabId() === tab.id ? "active" : ""}`}
+                    data-kind="api"
+                    role="tab"
+                    tabIndex={0}
+                    aria-selected={apiStore.activeTabId() === tab.id}
                     title={`${tab.method} ${tab.url || "尚未填写地址"}`}
+                    onKeyDown={event => {
+                      if (event.target !== event.currentTarget) return;
+                      if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        setAssetListActive(false);
+                        apiStore.setActiveTabId(tab.id);
+                      }
+                    }}
+                    onAuxClick={event => {
+                      if (event.button !== 1 || !tabSettings().middleClickCloseTab) return;
+                      event.preventDefault();
+                      void closeApiTab(tab.id);
+                    }}
                     onClick={() => {
                       setAssetListActive(false);
                       apiStore.setActiveTabId(tab.id);
@@ -1576,7 +1630,7 @@ const App: Component = () => {
                 <Icon name="close" size={14} /><span>关闭标签页</span>
               </button>
             </div>
-            <div class="tab-context-menu-overlay" onClick={() => setTabContextMenu(null)} />
+            <div class="tab-context-menu-overlay" aria-hidden="true" onClick={() => setTabContextMenu(null)} />
           </Show>
 
            <Show when={assetListActive()}>
@@ -1588,7 +1642,7 @@ const App: Component = () => {
                 onDelete={handleDelete}
                 onDeleteMany={handleDeleteMany}
                 onNewConnection={handleNewConnection}
-                onNewFolder={() => handleNewFolder()}
+                onNewFolder={handleNewFolder}
                 onOpenTransfer={() => setShowSessionTransfer(true)}
                 onOpenApiRequest={handleOpenApiRequest}
               />
@@ -1780,6 +1834,12 @@ const App: Component = () => {
             aria-labelledby="folder-create-title"
             onClick={event => event.stopPropagation()}
             onKeyDown={event => {
+              if (event.key === "Escape") {
+                event.preventDefault();
+                event.stopPropagation();
+                setShowNewFolderDialog(false);
+                return;
+              }
               if (event.key === "Enter" && (event.target as HTMLElement)?.tagName === "INPUT") {
                 event.preventDefault();
                 void handleCreateFolder();
@@ -1857,9 +1917,9 @@ const App: Component = () => {
       </Show>
 
       <Show when={showAbout()}>
-        <div class="modal-overlay" onClick={() => setShowAbout(false)}>
-          <div class="modal-content" onClick={(e) => e.stopPropagation()} style={{ "max-width": "360px" }}>
-            <h2>PortNest</h2>
+        <div class="modal-overlay" role="presentation" onClick={() => setShowAbout(false)}>
+          <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="about-dialog-title" onClick={(e) => e.stopPropagation()} style={{ "max-width": "360px" }} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowAbout(false); } }}>
+            <h2 id="about-dialog-title">PortNest</h2>
             <p style={{ color: "var(--text-secondary)", "margin-bottom": "12px" }}>安全、专注的 SSH / SFTP 工作区</p>
             <p style={{ color: "var(--text-muted)", "font-size": "13px", "margin-bottom": "8px" }}>
               版本 {appVersion()} · 基于 Tauri 2.0 + SolidJS
@@ -1875,7 +1935,7 @@ const App: Component = () => {
       </Show>
       <Show when={showCloseConfirm()}>
         <div class="modal-overlay close-confirm-overlay" role="presentation" onClick={() => setShowCloseConfirm(false)}>
-          <div class="close-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-confirm-title" aria-describedby="close-confirm-description" onClick={event => event.stopPropagation()}>
+          <div class="close-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-confirm-title" aria-describedby="close-confirm-description" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowCloseConfirm(false); } }}>
             <h3 id="close-confirm-title" class="close-confirm-title">关闭窗口</h3>
             <div id="close-confirm-description" class="close-confirm-body">请选择关闭/折叠</div>
             <div class="close-confirm-footer">
@@ -1896,8 +1956,8 @@ const App: Component = () => {
         <TunnelPanel connection={(tunnelConnection() || activeSession()!.connection)!} onClose={() => { setShowTunnels(false); setTunnelConnection(null); }} />
       </Show>
       <Show when={showQuickSwitcher()}>
-        <div class="quick-switcher-overlay" onClick={() => setShowQuickSwitcher(false)}>
-          <div class="quick-switcher" onClick={event => event.stopPropagation()}>
+        <div class="quick-switcher-overlay" role="presentation" onClick={() => setShowQuickSwitcher(false)}>
+          <div class="quick-switcher" role="dialog" aria-modal="true" aria-label="快速切换" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowQuickSwitcher(false); } }}>
             <div class="quick-switcher-search">
               <input ref={quickSearchInput} autofocus value={quickQuery()} placeholder="搜索连接、主机或用户…" onInput={event => setQuickQuery(event.currentTarget.value)} onKeyDown={event => {
                 if (event.key === "Enter" && quickConnections()[0]) chooseQuickConnection(quickConnections()[0]);

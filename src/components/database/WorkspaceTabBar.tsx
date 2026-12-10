@@ -3,6 +3,7 @@ import { Icon } from "../Icon";
 import { ColorIcon } from "../ColorIcon";
 import type { WorkspaceTab } from "./types";
 import { databaseSettings } from "../../stores/databaseSettings";
+import { tabSettings } from "../../stores/tabSettings";
 
 type Props = {
   tabs: WorkspaceTab[];
@@ -50,7 +51,7 @@ export const WorkspaceTabBar: Component<Props> = props => {
             onMouseEnter={() => setHovered(tab.id)}
             onMouseLeave={() => setHovered(current => current === tab.id ? "" : current)}
             onClick={() => props.onSelect(tab.id)}
-            onAuxClick={event => { if (event.button === 1) { event.preventDefault(); props.onClose(tab.id); } }}
+            onAuxClick={event => { if (event.button === 1 && tabSettings().middleClickCloseTab) { event.preventDefault(); props.onClose(tab.id); } }}
           >
             <span class="db-tab-icon"><ColorIcon name={iconFor(tab)} size={14} /></span>
             <span class="db-tab-label">{labelFor(tab, props.connectionName)}</span>

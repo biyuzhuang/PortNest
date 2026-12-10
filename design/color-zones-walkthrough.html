@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-skin="aurora" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<title>PortNest — Level 3 彩区落地走查</title>
+<!-- 真实样式层，顺序与 src/index.tsx 完全一致（最后一行是本次新增的彩区层）。
+     这样能验证 color-zones.css 在既有 15 层 CSS 之后确实生效、未被覆盖。 -->
+<link rel="stylesheet" href="../src/styles/tokens.css" />
+<link rel="stylesheet" href="../src/App.css" />
+<link rel="stylesheet" href="../src/visual-refresh.css" />
+<link rel="stylesheet" href="../src/components/AssetList.css" />
+<link rel="stylesheet" href="../src/components/Surfaces.css" />
+<link rel="stylesheet" href="../src/components/Themes.css" />
+<link rel="stylesheet" href="../src/styles/shell.css" />
+<link rel="stylesheet" href="../src/styles/tree.css" />
+<link rel="stylesheet" href="../src/styles/panel.css" />
+<link rel="stylesheet" href="../src/styles/forms.css" />
+<link rel="stylesheet" href="../src/styles/overlays.css" />
+<link rel="stylesheet" href="../src/components/ConnectionForm.css" />
+<link rel="stylesheet" href="../src/styles/database/index.css" />
+<link rel="stylesheet" href="../src/styles/api.css" />
+<link rel="stylesheet" href="../src/styles/unified.css" />
+<link rel="stylesheet" href="../src/styles/color-zones.css" />
+<style>
+  /* 走查页专属：只做舞台尺寸与标注，不给任何产品类名上色 */
+  #wk-stage { width: 1460px; height: 880px; margin: 26px auto 12px; }
+  #wk-stage .app-container { height: 100%; }
+  /* 静态走查 DOM 未完全复刻产品结构，以下三条仅用于把示意块摆回正常位置 */
+  #wk-stage .app-titlebar-brand::before { display: none; }
+  #wk-stage .asset-table { flex: 0 0 auto; }
+  #wk-stage .right-panel-empty { justify-content: flex-start; align-items: flex-start; padding: 24px; }
+  .wk-note {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 9999;
+    display: flex; align-items: center; gap: 14px; height: 30px; padding: 0 16px;
+    font: 12px/1 -apple-system, "Segoe UI", "Microsoft YaHei", sans-serif;
+    color: #eae7f5; background: #211f2d; border-bottom: 1px solid #3a3650;
+  }
+  .wk-note b { color: #fff; font-weight: 650; }
+  .wk-note span { color: #a7a2bd; }
+  .wk-note code { color: #b7a9ff; }
+</style>
+</head>
+<body>
+  <div class="wk-note">
+    <b>Level 3 彩区 · 落地走查</b>
+    <span id="wk-meta"></span>
+    <span>彩色规则来自真实 <code>src/styles/color-zones.css</code>，并按 <code>index.tsx</code> 顺序加载</span>
+  </div>
+  <div id="wk-stage"></div>
+
+<script>
+/* 与真实组件同构的静态 DOM，只用于视觉走查，不参与产品代码 */
+const P = {
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  refresh:'<path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.6-3.6"/>',
+  more:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',
+  close:'<path d="M6 6l12 12M18 6 6 18"/>',
+  list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',
+  chevron:'<path d="m9 6 6 6-6 6"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  folder:'<path d="M3 6.5A2.5 2.5 0 0 1 5.5 4H10l2 2h6.5A2.5 2.5 0 0 1 21 8.5v8A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5Z"/>',
+  link:'<path d="M10 13a5 5 0 0 0 7.1 0l2-2A5 5 0 0 0 12 4l-1 1"/><path d="M14 11a5 5 0 0 0-7.1 0l-2 2A5 5 0 0 0 12 20l1-1"/>'
+};
+function ln(k, sz) {
+  const s = sz || 14;
+  return '<svg class="ln" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" '
+    + 'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" '
+    + 'style="width:' + s + 'px;height:' + s + 'px">' + (P[k] || P.info) + '</svg>';
+}
+const C = {
+  assets:'#4C8DF6', list:'#5a4be0', terminal:'#454F5E', database:'#397ad4',
+  api:'#5B5BD6', ai:'#8B5CF6', settings:'#64748B', mysql:'#0E7A93',
+  postgresql:'#336791', ssh:'#454F5E', folder:'#4C8DF6', local:'#1E9E68'
+};
+function ci(k, sz) {
+  const s = sz || 16;
+  return '<svg data-cicon="1" viewBox="0 0 24 24" width="' + s + '" height="' + s + '" '
+    + 'style="width:' + s + 'px;height:' + s + 'px;display:block;flex:none" aria-hidden="true">'
+    + '<rect width="24" height="24" rx="5.6" fill="' + (C[k] || '#5a4be0') + '"/>'
+    + '<path d="M7 12h10M12 7v10" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>'
+    + '</svg>';
+}
+
+const params = new URLSearchParams(location.search);
+const skin = params.get('skin') || 'aurora';
+const theme = params.get('theme') || 'light';
+document.documentElement.dataset.skin = skin;
+document.documentElement.dataset.theme = theme;
+document.getElementById('wk-meta').textContent = skin + ' · ' + theme;
+
+function railBtn(icon, label, mod, active) {
+  const dm = mod ? ' data-module="' + mod + '"' : '';
+  return '<button class="module-rail-btn ' + (active ? 'active' : '') + '"' + dm + '>'
+    + '<span>' + ci(icon, 18) + '</span><small>' + label + '</small></button>';
+}
+const rail =
+  '<div class="module-rail-primary">'
+  + railBtn('assets', '资产树', 'assets', true)
+  + '<div class="module-rail-divider"></div>'
+  + '<div class="module-rail-filters">'
+  + railBtn('list', '全部', 'assets')
+  + railBtn('terminal', '终端', 'terminal')
+  + railBtn('database', '数据库', 'database')
+  + railBtn('api', '接口', 'api')
+  + '</div></div>'
+  + '<div class="module-rail-bottom">'
+  + railBtn('ai', 'AI', 'ai')
+  + railBtn('settings', '设置', '')
+  + '</div>';
+
+const treeRows = [
+  ['folder', '生产环境', '8', 'folder'],
+  ['mysql', 'prod-db-01', '', 'row'],
+  ['postgresql', 'analytics', '', 'row'],
+  ['local', 'localhost', '', 'row'],
+  ['folder', '预发布', '3', 'folder']
+];
+let rowsHtml = '';
+treeRows.forEach(function (r) {
+  if (r[3] === 'folder') {
+    rowsHtml += '<div class="folder-item"><div class="folder-header">'
+      + '<span class="folder-icon">' + ci(r[0], 16) + '</span>'
+      + '<span class="folder-name">' + r[1] + '</span>'
+      + '<span class="folder-count">' + r[2] + '</span></div></div>';
+  } else {
+    rowsHtml += '<div class="connection-item">'
+      + '<span class="connection-icon">' + ci(r[0], 16) + '</span>'
+      + '<span class="connection-name">' + r[1] + '</span></div>';
+  }
+});
+const tree =
+  '<div class="asset-sidebar">'
+  + '<div class="sidebar-header"><div class="sidebar-header-actions">'
+  + '<button title="搜索">' + ln('search') + '</button>'
+  + '<button title="新建终端连接">' + ln('plus') + '</button>'
+  + '<button title="新建目录">' + ln('folder') + '</button>'
+  + '<button title="刷新">' + ln('refresh') + '</button>'
+  + '</div></div>'
+  + '<div class="sidebar-nav"><div class="nav-section">'
+  + '<div class="nav-section-title">资产 <span class="conn-count">24</span></div>'
+  + rowsHtml
+  + '</div></div></div>';
+
+const tabs = [
+  ['mysql', 'prod-db-01', 'active'],
+  ['ssh', 'deploy@web', ''],
+  ['api', '用户服务 API', ''],
+  ['postgresql', 'analytics', '']
+];
+let tabsHtml = '<button class="session-list-tab active" title="资产列表">' + ln('list', 15) + '</button>';
+tabs.forEach(function (t) {
+  tabsHtml += '<div class="session-tab ' + t[2] + '" data-kind="' + t[0] + '" role="tab">'
+    + '<span class="session-tab-terminal-icon">' + ci(t[0], 15) + '</span>'
+    + '<span class="session-tab-status status-connected"></span>'
+    + '<span class="session-tab-name">' + t[1] + '</span>'
+    + '<button class="session-tab-close">' + ln('close', 12) + '</button></div>';
+});
+
+let tableRows = '';
+[['folder', '生产环境', '目录', '8 项'],
+ ['mysql', 'prod-db-01', 'MySQL', '32ms'],
+ ['postgresql', 'analytics', 'PostgreSQL', '41ms'],
+ ['local', 'localhost', '本地终端', '—']].forEach(function (r) {
+  tableRows += '<div class="asset-row asset-folder-row">'
+    + '<div class="asset-name-cell"><span class="asset-folder-icon">' + ci(r[0], 16) + '</span>'
+    + '<span>' + r[1] + '</span></div>'
+    + '<div class="asset-muted">' + r[2] + '</div>'
+    + '<div class="asset-latency online">' + r[3] + '</div></div>';
+});
+const workspace =
+  '<section class="asset-workspace">'
+  + '<div class="asset-toolbar">'
+  + '<div class="asset-toolbar-title"><span class="asset-list-icon">' + ln('list', 16) + '</span>'
+  + '<span class="asset-toolbar-heading">资产列表</span></div>'
+  + '<span class="asset-toolbar-meta">2 个目录 · 24 个资产</span>'
+  + '<span class="asset-selection is-empty">已选择 <strong>0</strong> 个资产</span>'
+  + '<div class="asset-toolbar-actions">'
+  + '<label class="asset-search"><span class="search-icon">' + ln('search', 13) + '</span>'
+  + '<input placeholder="搜索资产" /></label>'
+  + '<button class="asset-icon-button" title="刷新">' + ln('refresh', 15) + '</button>'
+  + '<button class="asset-icon-button" title="搜索">' + ln('search', 15) + '</button>'
+  + '<button class="asset-icon-button" title="延迟">' + ln('clock', 15) + '</button>'
+  + '<button class="asset-icon-button" title="更多">' + ln('more', 15) + '</button>'
+  + '<button class="asset-icon-button asset-primary" title="新建连接">' + ln('plus', 15) + '</button>'
+  + '</div></div>'
+  + '<div class="asset-table">'
+  + '<div class="asset-row asset-table-head"><div>名称</div><div>类型</div><div>延迟</div></div>'
+  + tableRows + '</div>'
+  + '<div class="asset-empty">' + ln('info', 22)
+  + '<b>暂无匹配资产</b><small>调整筛选条件，或新建一个连接</small></div>'
+  + '</section>';
+
+const rightPanel =
+  '<div class="right-panel">'
+  + '<div class="right-panel-top"><span class="right-panel-title">文件</span></div>'
+  + '<div class="toolbar">'
+  + '<button class="nav-btn" title="上一级">' + ln('chevron', 15) + '</button>'
+  + '<button class="toolbar-btn" title="刷新">' + ln('refresh', 15) + '</button>'
+  + '<button class="toolbar-btn" title="新建">' + ln('plus', 15) + '</button>'
+  + '<button class="toolbar-btn" title="更多">' + ln('more', 15) + '</button>'
+  + '</div>'
+  + '<div class="right-panel-empty">' + ln('folder', 22)
+  + '<b>未选择文件</b></div>'
+  + '</div>';
+
+const status =
+  '<footer class="app-statusbar">'
+  + '<span class="app-statusbar-item"><span class="status-dot online"></span>已连接</span>'
+  + '<span class="app-statusbar-item mono">UTF-8</span>'
+  + '<span class="app-statusbar-spacer" />'
+  + '<span class="app-statusbar-item">4 个标签</span>'
+  + '<span class="app-statusbar-item mono">v0.9.0</span>'
+  + '</footer>';
+
+document.getElementById('wk-stage').innerHTML =
+  '<div class="app-container">'
+  + '<div class="app-titlebar"><div class="app-titlebar-brand"><span class="brand">P</span>'
+  + '<span>PortNest</span></div><div class="titlebar-spacer"></div>'
+  + '<div class="titlebar-actions"><button>' + ln('search', 15) + '</button>'
+  + '<button>' + ln('settings', 15) + '</button></div></div>'
+  + '<div class="app-body">'
+  + '<div class="sidebar"><nav class="module-rail" aria-label="功能导航">' + rail + '</nav>' + tree + '</div>'
+  + '<div class="sidebar-splitter"></div>'
+  + '<main class="main-content with-tabs">'
+  + '<div class="session-header"><div class="session-tabs" role="tablist">' + tabsHtml + '</div>'
+  + '<div class="session-actions"><button class="tab-action">' + ln('link', 13) + '</button>'
+  + '<button class="tab-action">' + ln('plus', 13) + '</button></div></div>'
+  + workspace + '</main>'
+  + '<div class="panel-splitter"></div>'
+  + rightPanel
+  + '</div>'
+  + status
+  + '</div>';
+</script>
+</body>
+</html>

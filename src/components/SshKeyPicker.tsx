@@ -147,8 +147,8 @@ export const SshKeyPicker: Component<Props> = (props) => {
   };
 
   return (
-    <div class="modal-overlay key-picker-overlay" onClick={props.onClose}>
-      <section class="key-picker-modal" role="dialog" aria-modal="true" aria-labelledby="key-picker-title" onClick={event => event.stopPropagation()}>
+    <div class="modal-overlay key-picker-overlay" role="presentation" onClick={props.onClose}>
+      <section class="key-picker-modal" role="dialog" aria-modal="true" aria-labelledby="key-picker-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); props.onClose(); } }}>
         <header class="key-dialog-header">
           <div>
             <h2 id="key-picker-title">请选择私钥</h2>
@@ -190,7 +190,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
               <div class="key-picker-empty">还没有保存的私钥，请点击“新建”导入</div>
             </Show>
           </div>
-          <Show when={error() && !showImport()}><div class="key-picker-error">{error()}</div></Show>
+          <Show when={error() && !showImport()}><div class="key-picker-error" role="alert">{error()}</div></Show>
         </div>
 
         <footer class="key-picker-footer">
@@ -203,8 +203,8 @@ export const SshKeyPicker: Component<Props> = (props) => {
       </section>
 
       <Show when={showImport()}>
-        <div class="modal-overlay key-import-overlay" onClick={event => { event.stopPropagation(); setShowImport(false); }}>
-          <section class="key-import-modal" role="dialog" aria-modal="true" aria-labelledby="key-import-title" onClick={event => event.stopPropagation()}>
+        <div class="modal-overlay key-import-overlay" role="presentation" onClick={event => { event.stopPropagation(); setShowImport(false); }}>
+          <section class="key-import-modal" role="dialog" aria-modal="true" aria-labelledby="key-import-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowImport(false); } }}>
             <header class="key-dialog-header">
               <div>
                 <h2 id="key-import-title">{mode() === "import" ? "导入私钥" : "生成新的私钥"}</h2>
@@ -255,7 +255,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
                   </button>
                 </div>
               </label>
-              <Show when={error()}><div class="key-picker-error">{error()}</div></Show>
+              <Show when={error()}><div class="key-picker-error" role="alert">{error()}</div></Show>
             </div>
 
             <footer class="key-import-footer">

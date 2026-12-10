@@ -4,48 +4,48 @@
 .command-composer-resizer:hover,.command-composer-resizer:active{background:var(--accent)}
 .command-composer-layout{display:flex;flex-direction:row;min-height:0;flex:1}
 /* 左侧设置栏：所有切换（功能、发送模式、历史、关闭）集中于此 */
-.command-composer-rail{display:flex;flex-direction:column;align-items:center;gap:3px;flex:0 0 34px;width:34px;padding:4px 3px;background:var(--bg-tertiary);border-right:1px solid var(--border)}
-.command-composer-rail button{display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;color:var(--text-secondary);background:transparent;border:0;border-radius:var(--radius-sm);cursor:pointer}
+.command-composer-rail{display:flex;flex-direction:column;align-items:center;gap: 4px;flex:0 0 34px;width:34px;padding: 4px 4px;background:var(--bg-tertiary);border-right:1px solid var(--border)}
+.command-composer-rail button{display:flex;align-items:center;justify-content:center;width:26px;height:26px;padding: 0;color:var(--text-secondary);background:transparent;border:0;border-radius: var(--radius-sm);cursor:pointer}
 .command-composer-rail button:hover:not(:disabled){background:var(--bg-hover);color:var(--text-primary)}
 .command-composer-rail button.active{color:var(--accent);background:var(--bg-active)}
 .command-composer-rail button:disabled{opacity:.35;cursor:not-allowed}
 .rail-icon{display:flex;color:inherit}
 .rail-icon svg{width:15px;height:15px}
-.rail-divider{width:18px;height:1px;margin:3px 0;background:var(--border)}
+.rail-divider{width:18px;height:1px;margin: 4px 0;background:var(--border)}
 .rail-spacer{flex:1 1 auto}
 .command-composer-close{color:var(--text-secondary);border:1px solid var(--border);font-size:15px;line-height:1}
 .command-composer-close:hover{color:var(--text-primary);background:var(--bg-hover)}
 .command-composer-main{display:flex;flex-direction:column;min-width:0;min-height:0;flex:1;overflow:auto}
-.composer-section{display:flex;flex:1 1 auto;flex-direction:column;gap:8px;min-height:0;padding:8px 10px}
+.composer-section{display:flex;flex:1 1 auto;flex-direction:column;gap: 8px;min-height:0;padding:8px 10px}
 /* 命令内容区：标题行固定，textarea 撑满剩余高度 */
-.composer-field{display:flex;flex:1 1 auto;flex-direction:column;gap:4px;color:var(--text-secondary);font-size: var(--fs-12);min-height:0}
-.composer-field-header{display:flex;align-items:center;gap:8px;flex:0 0 auto}
-.composer-mode-label{display:inline-flex;align-items:center;gap:5px;color:var(--text-secondary);font-size: var(--fs-11);white-space:nowrap}
-.mode-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
-.composer-field-header .composer-send{margin-left:auto;min-width:64px;height:24px;padding:0 12px;border-radius:var(--radius-sm);color:var(--on-accent);background:var(--accent);border:1px solid var(--accent);font-size: var(--fs-12);cursor:pointer;transition:background .15s ease,border-color .15s ease}
+.composer-field{display:flex;flex:1 1 auto;flex-direction:column;gap: 4px;color:var(--text-secondary);font-size: var(--fs-12);min-height:0}
+.composer-field-header{display:flex;align-items:center;gap: 8px;flex:0 0 auto}
+.composer-mode-label{display:inline-flex;align-items:center;gap: 6px;color:var(--text-secondary);font-size: var(--fs-11);white-space:nowrap}
+.mode-dot{width:6px;height:6px;border-radius: 50%;background:var(--accent)}
+.composer-field-header .composer-send{margin-left: auto;min-width:64px;height:24px;padding: 0 12px;border-radius: var(--radius-sm);color:var(--on-accent);background:var(--accent);border:1px solid var(--accent);font-size: var(--fs-12);cursor:pointer;transition:background .15s ease,border-color .15s ease}
 .composer-field-header .composer-send:hover:not(:disabled){background:var(--accent-hover);border-color:var(--accent-hover)}
 .composer-field-header .composer-send:active:not(:disabled){background:var(--accent-primary);border-color:var(--accent-primary)}
 .composer-field-header .composer-send:disabled{opacity:.5;cursor:not-allowed}
-.composer-field textarea{flex:1 1 auto;min-height:86px;resize:none;padding:8px;color:var(--text-primary);background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-md);font:13px/1.5 var(--font-mono)}
+.composer-field textarea{flex:1 1 auto;min-height:86px;resize:none;padding: 8px;color:var(--text-primary);background:var(--bg-input);border:1px solid var(--border);border-radius: var(--radius-md);font:13px/1.5 var(--font-mono)}
 .composer-field textarea:focus,.template-editor textarea:focus,.template-list input:focus,.template-toolbar input:focus{outline:2px solid var(--focus-ring);outline-offset:1px;border-color:var(--accent)}
 .composer-actions{display:flex;justify-content:flex-end;gap:8px}
-.composer-actions button{min-height:26px;padding:0 11px;color:var(--text-primary);background:var(--bg-secondary);border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit;font-size: var(--fs-12);cursor:pointer}
+.composer-actions button{min-height:26px;padding: 0 12px;color:var(--text-primary);background:var(--bg-secondary);border:1px solid var(--border);border-radius: var(--radius-sm);font:inherit;font-size: var(--fs-12);cursor:pointer}
 .composer-actions .primary{color:var(--on-accent);background:var(--accent);border-color:var(--accent)}
 .composer-actions .primary:hover{background:var(--accent-hover)}
 .composer-actions button:disabled{opacity:.5;cursor:not-allowed}
 /* 命令模板：左侧列表 + 右侧编辑，充满窗格高度 */
-.template-section{display:flex;flex-direction:row;gap:0;min-height:0;flex:1;padding:8px 10px}
-.template-list{display:flex;flex:0 0 190px;width:190px;flex-direction:column;overflow:auto;padding-right:8px;border-right:1px solid var(--border)}
-.template-list input,.template-toolbar input{box-sizing:border-box;width:100%;height:var(--control-height);padding:0 9px;color:var(--text-primary);background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-sm);font:inherit}
+.template-section{display:flex;flex-direction:row;gap: 0;min-height:0;flex:1;padding:8px 10px}
+.template-list{display:flex;flex:0 0 190px;width:190px;flex-direction:column;overflow:auto;padding-right: 8px;border-right:1px solid var(--border)}
+.template-list input,.template-toolbar input{box-sizing:border-box;width:100%;height:var(--control-height);padding: 0 8px;color:var(--text-primary);background:var(--bg-input);border:1px solid var(--border);border-radius: var(--radius-sm);font:inherit}
 .template-list input{flex:0 0 auto;margin-bottom:6px}
-.template-new{flex:0 0 auto;display:block;width:100%;padding:5px;text-align:center;color:var(--accent);background:transparent;border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);border-radius:var(--radius-sm);font:inherit;font-size: var(--fs-12);cursor:pointer;margin-bottom:6px}
+.template-new{flex:0 0 auto;display:block;width:100%;padding: 6px;text-align:center;color:var(--accent);background:transparent;border:1px dashed color-mix(in srgb,var(--accent) 45%,transparent);border-radius: var(--radius-sm);font:inherit;font-size: var(--fs-12);cursor:pointer;margin-bottom:6px}
 .template-new:hover{background:var(--bg-active)}
 .template-items{display:flex;flex-direction:column;gap:2px}
-.template-items button{display:block;width:100%;padding:6px 8px;text-align:left;color:var(--text-primary);background:transparent;border:0;border-radius:var(--radius-sm);cursor:pointer}
+.template-items button{display:block;width:100%;padding: 6px 8px;text-align:left;color:var(--text-primary);background:transparent;border:0;border-radius: var(--radius-sm);cursor:pointer}
 .template-items button:hover,.template-items button.active{background:var(--bg-active)}
 .template-items button strong{display:block;font-weight:var(--font-weight-medium);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .template-items button small{display:block;color:var(--text-muted);font-size: var(--fs-11);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.template-editor{display:flex;flex:1 1 auto;flex-direction:column;gap:8px;min-width:0;min-height:0;padding-left:12px}
+.template-editor{display:flex;flex:1 1 auto;flex-direction:column;gap: 8px;min-width:0;min-height:0;padding-left:12px}
 .template-toolbar{display:flex;flex:0 0 auto}
-.template-editor textarea{flex:1 1 auto;min-height:80px;resize:none;padding:8px;color:var(--text-primary);background:var(--bg-input);border:1px solid var(--border);border-radius:var(--radius-md);font:13px/1.5 var(--font-mono)}
-@media(max-width:700px){.template-list{flex-basis:140px;width:140px}}
+.template-editor textarea{flex:1 1 auto;min-height:80px;resize:none;padding: 8px;color:var(--text-primary);background:var(--bg-input);border:1px solid var(--border);border-radius: var(--radius-md);font:13px/1.5 var(--font-mono)}
+@media (max-width: 700px) {.template-list{flex-basis:140px;width:140px}}

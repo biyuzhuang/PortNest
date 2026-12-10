@@ -103,7 +103,7 @@
   min-width: 0;
   flex: 1;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .quick-switcher-results strong {
@@ -159,7 +159,7 @@
 }
 
 .quick-switcher kbd {
-  padding: 1px 5px;
+  padding: 2px 6px;
   color: var(--text-2);
   background: var(--surface-base);
   border: 1px solid var(--line);
@@ -474,7 +474,7 @@
 }
 
 .folder-name-field { display: block; }
-.folder-name-field > span { display: block; margin-bottom: 5px; color: var(--text-2); font-size: var(--fs-115); font-weight: 600; }
+.folder-name-field > span { display: block; margin-bottom: 6px; color: var(--text-2); font-size: var(--fs-115); font-weight: 600; }
 
 .folder-name-input {
   display: flex;
@@ -536,7 +536,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: 5px;
+  margin-top: 6px;
   color: var(--text-3);
   font-size: var(--fs-11);
 }
@@ -555,7 +555,7 @@
 
 .folder-dialog-hint { color: var(--text-3); font-size: var(--fs-105); }
 .folder-dialog-hint kbd {
-  padding: 1px 4px;
+  padding: 2px 4px;
   border: 1px solid var(--line);
   border-radius: var(--r-xs);
   background: var(--surface-sunken);
@@ -593,7 +593,7 @@
   z-index: calc(var(--z-dropdown) - 1);
   inset: 0;
 }
-.context-menu-item.has-submenu { position: relative; padding-right: 28px; }
+.context-menu-item.has-submenu { position: relative; padding-right: 24px; }
 .context-menu-item.has-submenu > .context-submenu {
   position: absolute;
   top: -4px;
@@ -671,10 +671,6 @@
   position: fixed;
   inset: 0;
   z-index: calc(var(--z-dropdown) - 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .quick-switcher-overlay { backdrop-filter: none; }
 }
 
 /* close-confirm variant colours that were never styled */

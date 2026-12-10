@@ -237,7 +237,7 @@
 }
 .db-toolbar-scroll::-webkit-scrollbar { height: 0; }
 .db-toolbar-side { display: flex; flex: none; align-items: center; gap: var(--space-2); }
-.db-btn-label { white-space: nowrap; }
+.db-btn-label 
 
 /* 容器查询基准：面板变窄时按钮只留图标，靠 title 提示 */
 .db-data { container: dbdata / inline-size; }
@@ -296,7 +296,7 @@
   font-size: var(--fs-11);
   white-space: nowrap;
 }
-.db-tx-badge.is-dirty { background: color-mix(in srgb, #d9a441 18%, transparent); color: #8a5a00; }
+.db-tx-badge.is-dirty { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
 
 .db-count {
   display: inline-flex;
@@ -378,7 +378,7 @@
    flex 必须加在内层容器上——直接给 th 设 display: flex 会让它不再是 table-cell，
    整行表头会竖着堆起来（对象列表也吃这个坑）。 */
 .db-th-inner { display: flex; align-items: center; gap: var(--space-2); }
-.db-th-main { flex: 1 1 auto; min-width: 0; }
+.db-th-main 
 .db-th-main { flex: 1 1 auto; min-width: 0; }
 .db-th-name,
 .db-th-type { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -390,6 +390,9 @@
 .db-sort svg { display: block; }
 .db-sort svg.is-on { opacity: 1; color: var(--accent); }
 
+/* Required !important: beats `.db-grid tbody td { padding: 0 var(--space-3) }`
+   and the shared cell text-align. Both the checkbox and index columns must stay
+   narrow in frozen-column mode. Audited 2026-12-10; keep, do not "clean up". */
 .db-col-check { width: var(--h-row); padding: 0 var(--space-2) !important; }
 .db-col-index { width: var(--h-row); padding: 0 var(--space-2) !important; color: var(--text-3); text-align: right !important; font-variant-numeric: tabular-nums; }
 .db-index { font-family: var(--font-mono); }
@@ -405,7 +408,7 @@
 }
 .db-grid tbody tr:hover td { background: var(--surface-hover); }
 .db-row.is-selected td { background: var(--surface-selected); }
-.db-row.is-dirty td { background: color-mix(in srgb, #d9a441 10%, transparent); }
+.db-row.is-dirty td { background: color-mix(in srgb, var(--warning) 10%, transparent); }
 .db-row.is-insert td { background: color-mix(in srgb, var(--accent) 7%, transparent); }
 .db-row.is-dragging td { opacity: 0.5; }
 
@@ -462,6 +465,8 @@
 }
 .db-grid thead th.db-th:hover .db-th-pin { visibility: visible; opacity: 0.6; }
 .db-th-pin.is-on { visibility: visible; opacity: 1; color: var(--accent); }
+/* Required !important: beats `.db-grid thead th.db-th:hover .db-th-pin`
+   (higher specificity) so a pinned column stays opaque while hovered. */
 .db-th-pin:hover { opacity: 1 !important; }
 
 .db-col-resize {
@@ -481,7 +486,7 @@
   flex: none;
   padding: var(--space-3) var(--space-4);
   border-top: 1px solid var(--line);
-  background: color-mix(in srgb, #d9a441 10%, transparent);
+  background: color-mix(in srgb, var(--warning) 10%, transparent);
   color: var(--text-2);
   font-size: var(--fs-11);
 }
@@ -538,8 +543,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
-  border-bottom: 1px solid color-mix(in srgb, #d44 40%, var(--line));
-  background: color-mix(in srgb, #d44 10%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--line));
+  background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--text-1);
   font-size: var(--fs-12);
 }
@@ -582,16 +587,16 @@
 .db-ddl.is-inline { flex: none; border: 1px solid var(--line); border-radius: var(--r-sm); }
 
 /* DDL 着色：只着色关键字 / 字符串 / 引号标识符 / 数字 / 注释 */
-.db-ddl { --sql-kw: #2f56c8; }
+.db-ddl { --sql-kw: var(--info); }
 .db-ddl .sql-kw { color: var(--sql-kw); font-weight: 600; }
-.db-ddl .sql-str { color: #16794a; }
-.db-ddl .sql-ident { color: #7a4bb5; }
-.db-ddl .sql-num { color: #a4620a; }
+.db-ddl .sql-str { color: var(--success); }
+.db-ddl .sql-ident { color: var(--accent); }
+.db-ddl .sql-num { color: var(--warning); }
 .db-ddl .sql-cmt { color: var(--text-3); font-style: italic; }
-:root[data-theme="dark"] .db-ddl { --sql-kw: #8ba4ff; }
-:root[data-theme="dark"] .db-ddl .sql-str { color: #63c68f; }
-:root[data-theme="dark"] .db-ddl .sql-ident { color: #b393e8; }
-:root[data-theme="dark"] .db-ddl .sql-num { color: #e2a765; }
+:root[data-theme="dark"] .db-ddl { --sql-kw: var(--info); }
+:root[data-theme="dark"] .db-ddl .sql-str { color: var(--success); }
+:root[data-theme="dark"] .db-ddl .sql-ident { color: var(--accent); }
+:root[data-theme="dark"] .db-ddl .sql-num { color: var(--warning); }
 
 .db-dialog-backdrop {
   position: fixed;
@@ -615,7 +620,7 @@
 }
 .db-dialog h2 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
 .db-dialog footer { display: flex; justify-content: flex-end; gap: var(--space-2); }
-.db-dialog-error { margin: 0; color: #c0392b; font-size: var(--fs-12); }
+.db-dialog-error { margin: 0; color: var(--danger); font-size: var(--fs-12); }
 .db-dialog-note { margin: 0; color: var(--text-3); font-size: var(--fs-11); line-height: 1.5; }
 .db-checkbox { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-12); color: var(--text-2); }
 
@@ -646,8 +651,8 @@
   cursor: pointer;
 }
 .db-context button:hover { background: var(--surface-hover); color: var(--text-1); }
-.db-context button.is-danger { color: #c0392b; }
-:root[data-theme="dark"] .db-context button.is-danger { color: #f08c7d; }
+.db-context button.is-danger { color: var(--danger); }
+:root[data-theme="dark"] .db-context button.is-danger { color: var(--danger); }
 .db-context hr { width: 100%; margin: var(--space-2) 0; border: 0; border-top: 1px solid var(--line); }
 
 /* 二级菜单（导入 / 导出的 SQL · CSV · Excel）：
@@ -706,7 +711,7 @@
   background: transparent;
 }
 .db-splitter:hover,
-.db-splitter:focus-visible { background: var(--accent-line); outline: 0; }
+.db-splitter:focus-visible { background: var(--accent-line);  }
 
 .db-hsplit {
   display: flex;
@@ -764,6 +769,6 @@
 :root[data-theme="dark"] .db-designer-dirty,
 :root[data-theme="dark"] .db-badge.is-key,
 :root[data-theme="dark"] .db-messages li.is-warn,
-:root[data-theme="dark"] .db-plan-flag { color: #e7b45c; }
+:root[data-theme="dark"] .db-plan-flag { color: var(--warning); }
 :root[data-theme="dark"] .db-dialog-error,
-:root[data-theme="dark"] .db-context button.is-danger { color: #f08c7d; }
+:root[data-theme="dark"] .db-context button.is-danger { color: var(--danger); }

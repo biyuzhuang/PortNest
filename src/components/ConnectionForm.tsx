@@ -2,7 +2,8 @@ import { Component, For, Index, Show, createMemo, createSignal, onMount } from "
 import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { api, isDatabaseProtocol, isPostgresCompatibleProtocol, type ConnectionConfig, type DbTestReport, type TunnelRule, type TunnelType } from "../utils/api";
 import { connectionStore } from "../stores/connectionStore";
-import { API_METHODS, type ApiMethod } from "../utils/apiClient";
+import { API_METHODS, defaultAuth, type ApiAuth, type ApiKv, type ApiMethod } from "../utils/apiClient";
+import { parseCurl, curlSample } from "../utils/apiCurl";
 import { SshKeyPicker } from "./SshKeyPicker";
 import { TestReportPanel } from "./TestReportPanel";
 import { Icon } from "./Icon";
@@ -15,6 +16,12 @@ export interface ApiRequestSeed {
   collectionId: string | null;
   method: string;
   url: string;
+  /** cURL 导入时一并带入：查询参数 / 请求头 / 请求体 / 鉴权 */
+  params?: ApiKv[];
+  headers?: ApiKv[];
+  body?: string;
+  bodyType?: string;
+  auth?: ApiAuth;
 }
 
 interface ConnectionFormProps {
@@ -79,6 +86,24 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   // 接口请求：与 SSH / 数据库共用本窗口，只是字段与落库路径不同
   const [apiMethod, setApiMethod] = createSignal<ApiMethod>("GET");
   const [apiUrl, setApiUrl] = createSignal("");
+  // cURL 导入：与「手动填写」二选一，粘贴后解析结果覆盖上面的手动字段
+  const [apiInputMode, setApiInputMode] = createSignal<"manual" | "curl">("manual");
+  const [apiCurl, setApiCurl] = createSignal("");
+  const [apiCurlParsed, setApiCurlParsed] = createSignal<ReturnType<typeof parseCurl>>(null);
+  const [apiCurlError, setApiCurlError] = createSignal("");
+  const applyCurl = () => {
+    const result = parseCurl(apiCurl());
+    if (!result) {
+      setApiCurlParsed(null);
+      setApiCurlError("没有识别到有效的 cURL 命令");
+      return;
+    }
+    setApiCurlParsed(result);
+    setApiCurlError("");
+    setApiMethod(API_METHODS.includes(result.method as ApiMethod) ? result.method as ApiMethod : "GET");
+    setApiUrl(result.url);
+    if (!name().trim()) setName(result.url.replace(/^https?:\/\//, "").slice(0, 40));
+  };
   const [apiCollectionId, setApiCollectionId] = createSignal<string | null>(
     props.defaultApiCollectionId ?? props.defaultFolderId ?? null,
   );
@@ -159,6 +184,11 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
     setTestResult(null);
     if (next === "api") {
       setActiveTab("general");
+      // 切回手动模式，避免上一次遗留的 cURL 文本影响本次创建
+      setApiInputMode("manual");
+      setApiCurl("");
+      setApiCurlParsed(null);
+      setApiCurlError("");
       return;
     }
     if (next === "local") {
@@ -192,7 +222,8 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
   });
 
   const isValid = () => {
-    if (isApi()) return Boolean(apiUrl().trim());
+    // cURL 模式只要粘贴了文本就允许提交，解析在 submit 里完成并给出明确错误
+    if (isApi()) return apiInputMode() === "curl" ? Boolean(apiCurl().trim()) : Boolean(apiUrl().trim());
     if (!name().trim()) return false;
     if (protocol() === "local") {
       return shellType() !== "custom" || customCommand().trim().length > 0;
@@ -332,11 +363,23 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
     try {
       if (isApi()) {
         if (!props.onSaveApiRequest) throw new Error("接口保存回调未配置");
+        // cURL 模式提交时重新解析一次：用户可能粘贴后直接点保存，未点「解析并填入」
+        if (apiInputMode() === "curl") applyCurl();
+        const parsed = apiInputMode() === "curl" ? apiCurlParsed() : null;
+        if (apiInputMode() === "curl" && !parsed) throw new Error("没有识别到有效的 cURL 命令");
+        const finalUrl = (parsed?.url ?? apiUrl()).trim();
         await props.onSaveApiRequest({
-          name: name().trim() || apiUrl().trim().replace(/^https?:\/\//, "").slice(0, 40),
+          name: name().trim() || finalUrl.replace(/^https?:\/\//, "").slice(0, 40),
           collectionId: apiCollectionId(),
-          method: apiMethod(),
-          url: apiUrl().trim(),
+          method: parsed?.method ?? apiMethod(),
+          url: finalUrl,
+          params: parsed?.params,
+          headers: parsed?.headers,
+          body: parsed?.body,
+          bodyType: parsed?.bodyType,
+          auth: parsed?.username
+            ? { ...defaultAuth(), kind: "basic", username: parsed.username, password: parsed.password ?? "" }
+            : undefined,
         }, mode);
       } else {
         await props.onSave(buildConfig(), mode);
@@ -365,7 +408,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
 
   return (
     <div class="modal-overlay ssh-config-overlay">
-      <div class="ssh-config-modal connect-modal-v2">
+      <div class="ssh-config-modal connect-modal-v2" role="dialog" aria-modal="true" aria-labelledby="connect-modal-title" onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); props.onCancel(); } }}>
         <header class="connect-modal-header">
           <div class="connect-modal-heading">
             <span class={`connect-modal-protocol-icon protocol-${protocol()}`}>
@@ -373,7 +416,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
             </span>
             <div>
               <span class="connect-modal-kicker">{props.connection?.id ? "连接设置" : isApi() ? "创建新请求" : "创建新资产"}</span>
-              <h2>{modalTitle()}</h2>
+              <h2 id="connect-modal-title">{modalTitle()}</h2>
             </div>
           </div>
           <button type="button" class="ssh-config-close" onClick={props.onCancel} aria-label="关闭">
@@ -490,27 +533,61 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                     </Show>
 
                     <Show when={isApi()}>
-                      <label class="ssh-field">
-                        <span>请求方法</span>
-                        <SelectMenu
-                          value={apiMethod()}
-                          onChange={value => setApiMethod(value as ApiMethod)}
-                          ariaLabel="请求方法"
-                          options={API_METHODS.map(method => ({ value: method, label: method }))}
-                        />
-                      </label>
-                      <label class={`ssh-field connect-field-full ${fieldInvalid("apiUrl", !apiUrl().trim()) ? "invalid" : ""}`}>
-                        <span>请求地址<span class="required-mark">*</span></span>
-                        <input
-                          class="field-flush"
-                          value={apiUrl()}
-                          placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/users"
-                          spellcheck={false}
-                          onInput={event => setApiUrl(event.currentTarget.value)}
-                          onBlur={() => markTouched("apiUrl")}
-                        />
-                        <small>请填写请求地址；支持用 {"{{变量}}"} 引用当前环境的变量</small>
-                      </label>
+                      <div class="api-input-mode connect-field-full">
+                        <button type="button" class={apiInputMode() === "manual" ? "is-on" : ""} onClick={() => setApiInputMode("manual")}>手动填写</button>
+                        <button type="button" class={apiInputMode() === "curl" ? "is-on" : ""} onClick={() => setApiInputMode("curl")}>粘贴 cURL</button>
+                      </div>
+                      <Show when={apiInputMode() === "curl"} fallback={
+                        <>
+                          <label class="ssh-field">
+                            <span>请求方法</span>
+                            <SelectMenu
+                              value={apiMethod()}
+                              onChange={value => setApiMethod(value as ApiMethod)}
+                              ariaLabel="请求方法"
+                              options={API_METHODS.map(method => ({ value: method, label: method }))}
+                            />
+                          </label>
+                          <label class={`ssh-field connect-field-full ${fieldInvalid("apiUrl", !apiUrl().trim()) ? "invalid" : ""}`}>
+                            <span>请求地址<span class="required-mark">*</span></span>
+                            <input
+                              class="field-flush"
+                              value={apiUrl()}
+                              placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/users"
+                              spellcheck={false}
+                              onInput={event => setApiUrl(event.currentTarget.value)}
+                              onBlur={() => markTouched("apiUrl")}
+                            />
+                            <small>请填写请求地址；支持用 {"{{变量}}"} 引用当前环境的变量</small>
+                          </label>
+                        </>
+                      }>
+                        <label class="ssh-field connect-field-full">
+                          <span>cURL 命令<span class="required-mark">*</span></span>
+                          <textarea
+                            class="connect-curl-input"
+                            value={apiCurl()}
+                            placeholder={curlSample}
+                            spellcheck={false}
+                            onInput={event => { setApiCurl(event.currentTarget.value); setApiCurlParsed(null); setApiCurlError(""); }}
+                          />
+                          <small>从浏览器或终端复制 cURL 粘贴进来，保存时自动解析方法、地址、请求头与请求体</small>
+                        </label>
+                        <div class="connect-curl-actions connect-field-full">
+                          <button type="button" class="connect-curl-parse" onClick={applyCurl}>解析并填入</button>
+                          <Show when={apiCurlParsed()}>
+                            <span class="connect-curl-preview">
+                              <Icon name="check" size={12} />
+                              {apiCurlParsed()!.method} {apiCurlParsed()!.url}
+                              {apiCurlParsed()!.headers.length ? ` · ${apiCurlParsed()!.headers.length} 个请求头` : ""}
+                              {apiCurlParsed()!.body ? " · 含请求体" : ""}
+                            </span>
+                          </Show>
+                          <Show when={apiCurlError()}>
+                            <span class="connect-curl-error" role="alert"><Icon name="alert" size={12} />{apiCurlError()}</span>
+                          </Show>
+                        </div>
+                      </Show>
                     </Show>
                   </div>
                 </section>

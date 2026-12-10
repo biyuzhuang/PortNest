@@ -1,6 +1,8 @@
+import { activateOnKeys } from "../utils/keyboard";
 import { Component, For, Show, createEffect, createMemo, createSignal, onCleanup } from "solid-js";
 import {
   connectionStore,
+  ConnectionFolder,
   countFolderConnections,
   folderTrail,
   sortAssetsByTreeOrder,
@@ -22,7 +24,8 @@ interface AssetListProps {
   onDelete: (connection: ConnectionRecord) => void;
   onDeleteMany: (connections: ConnectionRecord[]) => void;
   onNewConnection: (folderId?: string, protocol?: string) => void;
-  onNewFolder: () => void;
+  // 传入 parentId 时在该目录下创建子目录；不传时沿用当前列表目录。
+  onNewFolder: (parentId?: string) => void;
   onOpenTransfer?: () => void;
   onOpenApiRequest?: (request: ApiRequestRecord) => void;
 }
@@ -60,6 +63,11 @@ export const AssetList: Component<AssetListProps> = (props) => {
     x: number;
     y: number;
     request: ApiRequestRecord;
+  } | null>(null);
+  const [folderMenu, setFolderMenu] = createSignal<{
+    x: number;
+    y: number;
+    folder: ConnectionFolder;
   } | null>(null);
 
   const currentFolder = createMemo(() =>
@@ -287,15 +295,17 @@ export const AssetList: Component<AssetListProps> = (props) => {
     }
   };
 
-  const terminalConnectionActions = (): AssetMenuAction[] => [
-    { label: "SSH 连接", icon: "terminal", onSelect: () => props.onNewConnection(folderId() ?? undefined, "ssh") },
-    { label: "本地终端", icon: "terminal", onSelect: () => props.onNewConnection(folderId() ?? undefined, "local") },
+  // 不传目标时沿用当前列表目录；文件夹右键菜单传入该文件夹 id，新建的资产
+  // 直接落在被右键的目录里（与左侧资产树的右键行为一致）。
+  const terminalConnectionActions = (targetFolderId?: string): AssetMenuAction[] => [
+    { label: "SSH 连接", icon: "terminal", onSelect: () => props.onNewConnection(targetFolderId ?? folderId() ?? undefined, "ssh") },
+    { label: "本地终端", icon: "terminal", onSelect: () => props.onNewConnection(targetFolderId ?? folderId() ?? undefined, "local") },
   ];
 
-  const databaseConnectionActions = (): AssetMenuAction[] => [
-    { label: "MySQL", icon: "database", onSelect: () => props.onNewConnection(folderId() ?? undefined, "mysql") },
-    { label: "PostgreSQL", icon: "database", onSelect: () => props.onNewConnection(folderId() ?? undefined, "postgresql") },
-    { label: "瀚高数据库", icon: "database", onSelect: () => props.onNewConnection(folderId() ?? undefined, "highgo") },
+  const databaseConnectionActions = (targetFolderId?: string): AssetMenuAction[] => [
+    { label: "MySQL", icon: "database", onSelect: () => props.onNewConnection(targetFolderId ?? folderId() ?? undefined, "mysql") },
+    { label: "PostgreSQL", icon: "database", onSelect: () => props.onNewConnection(targetFolderId ?? folderId() ?? undefined, "postgresql") },
+    { label: "瀚高数据库", icon: "database", onSelect: () => props.onNewConnection(targetFolderId ?? folderId() ?? undefined, "highgo") },
   ];
 
   const moreActions = (): AssetMenuAction[] => [
@@ -326,6 +336,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
     if (!selectedIds().has(request.id)) setSelectedIds(new Set([request.id]));
     setConnectionMenu(null);
     setContextMenu(null);
+    setFolderMenu(null);
     setApiMenu({ x: event.clientX, y: event.clientY, request });
   };
 
@@ -358,7 +369,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
       { label: "新标签页打开", icon: "plus", onSelect: () => props.onOpenApiRequest?.(request) },
       { label: "新窗口打开", icon: "copyPlus", disabled: true },
       { label: "同屏打开", icon: "view", disabled: true },
-      { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: props.onNewFolder },
+      { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: () => props.onNewFolder() },
       { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions() },
       { label: "新建数据库连接", icon: "database", children: databaseConnectionActions() },
       { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(folder ?? undefined, "api") },
@@ -381,6 +392,8 @@ export const AssetList: Component<AssetListProps> = (props) => {
     event.preventDefault();
     setConnectionMenu(null);
     setApiMenu(null);
+    setFolderMenu(null);
+    setMoreMenu(null);
     // 直接传光标坐标，落点由 AssetContextMenu 按真实尺寸翻转/限高
     setContextMenu({ x: event.clientX, y: event.clientY });
   };
@@ -394,6 +407,8 @@ export const AssetList: Component<AssetListProps> = (props) => {
     }
     setContextMenu(null);
     setApiMenu(null);
+    setFolderMenu(null);
+    setMoreMenu(null);
     setConnectionMenu({
       x: event.clientX,
       y: event.clientY,
@@ -401,11 +416,57 @@ export const AssetList: Component<AssetListProps> = (props) => {
     });
   };
 
+  // 表格里的文件夹行此前没有绑定右键事件，事件冒泡到 asset-workspace 后打开
+  // 的是「空白区菜单」，其中删除/重命名恒为 disabled。这里补齐文件夹自身的
+  // 右键菜单，动作与左侧资产树 Sidebar.folderMenuItems 保持同一套 store 调用。
+  const deleteFolder = async (folder: ConnectionFolder) => {
+    if (!await feedback.confirm("确定要删除此目录吗？目录内的连接和接口请求会移动到上级目录。", "删除目录")) return;
+    try {
+      await connectionStore.deleteFolder(folder.id);
+      await apiStore.load(true).catch(() => undefined);
+    } catch (error) {
+      feedback.error("删除目录失败：" + error);
+    }
+  };
+
+  const renameFolder = async (folder: ConnectionFolder) => {
+    const nextName = await feedback.prompt("请输入新的文件夹名称", folder.name, "重命名文件夹");
+    if (!nextName?.trim() || nextName.trim() === folder.name) return;
+    try {
+      await connectionStore.renameFolder(folder.id, nextName.trim());
+    } catch (error) {
+      feedback.error("重命名目录失败：" + error);
+    }
+  };
+
+  const folderMenuItems = (folder: ConnectionFolder): AssetMenuAction[] => [
+    { label: "打开", icon: "folder", onSelect: () => { setFolderId(folder.id); setSelectedIds(new Set<string>()); setSelectionAnchorId(null); } },
+    { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: () => props.onNewFolder(folder.id) },
+    { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions(folder.id) },
+    { label: "新建数据库连接", icon: "database", children: databaseConnectionActions(folder.id) },
+    { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(folder.id, "api") },
+    { label: "重命名", icon: "edit", separatorBefore: true, onSelect: () => void renameFolder(folder) },
+    { label: "删除", icon: "trash", danger: true, onSelect: () => void deleteFolder(folder) },
+    { label: "刷新", icon: "refresh", separatorBefore: true, onSelect: () => void connectionStore.loadConnections() },
+    { label: "更多", icon: "chevronDown", children: moreActions() },
+  ];
+
+  const openFolderMenu = (event: MouseEvent, folder: ConnectionFolder) => {
+    event.preventDefault();
+    event.stopPropagation();
+    setContextMenu(null);
+    setConnectionMenu(null);
+    setApiMenu(null);
+    setMoreMenu(null);
+    setFolderMenu({ x: event.clientX, y: event.clientY, folder });
+  };
+
   const openMoreMenu = (event: MouseEvent) => {
     event.stopPropagation();
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     setConnectionMenu(null);
     setContextMenu(null);
+    setFolderMenu(null);
     setMoreMenu({ x: rect.left, y: rect.bottom + 4 });
   };
 
@@ -418,6 +479,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
     setContextMenu(null);
     setConnectionMenu(null);
     setApiMenu(null);
+    setFolderMenu(null);
     setMoreMenu(null);
   };
 
@@ -475,7 +537,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
           <button class="asset-icon-button asset-primary" title="新建终端连接" aria-label="新建终端连接" onClick={() => props.onNewConnection(folderId() ?? undefined)}>
             <Icon name="plus" size={16} />
           </button>
-          <button class="asset-icon-button asset-folder-add" title="新建文件夹" aria-label="新建文件夹" onClick={props.onNewFolder}>
+          <button class="asset-icon-button asset-folder-add" title="新建文件夹" aria-label="新建文件夹" onClick={() => props.onNewFolder()}>
             <Icon name="folder" size={16} />
             <i>+</i>
           </button>
@@ -493,7 +555,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
         </div>
       </div>
 
-      <div class="asset-table" onClick={clearSelectionFromBlankArea}>
+      <div class="asset-table" role="presentation" onClick={clearSelectionFromBlankArea}>
         <div class="asset-row asset-table-head">
           <div>名称 <span class="asset-sort-indicator"><Icon name="chevronUp" size={11} /></span></div>
           <div>{uiStore.assetFilter() === "api" ? "—" : "延迟"}</div>
@@ -523,6 +585,8 @@ export const AssetList: Component<AssetListProps> = (props) => {
           {(folder) => (
             <div
               class="asset-row asset-folder-row"
+              title={folder.name}
+              onContextMenu={(event) => openFolderMenu(event, folder)}
               onDblClick={() => {
                 setFolderId(folder.id);
                 setSelectedIds(new Set<string>());
@@ -542,6 +606,10 @@ export const AssetList: Component<AssetListProps> = (props) => {
           {(connection) => (
             <div
               class={`asset-row asset-connection-row ${selectedIds().has(connection.id) ? "selected" : ""}`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selectedIds().has(connection.id)}
+              onKeyDown={activateOnKeys}
               classList={{ "has-color": Boolean(connection.color) }}
               style={connection.color ? { "--connection-color": connection.color } : undefined}
               onClick={(event) => selectConnection(event, connection)}
@@ -562,6 +630,10 @@ export const AssetList: Component<AssetListProps> = (props) => {
           {(request) => (
             <div
               class={`asset-row asset-connection-row ${selectedIds().has(request.id) ? "selected" : ""}`}
+              role="button"
+              tabIndex={0}
+              aria-pressed={selectedIds().has(request.id)}
+              onKeyDown={activateOnKeys}
               onClick={(event) => selectAsset(event, request.id, visibleApiRequests())}
               onDblClick={() => props.onOpenApiRequest?.(request)}
               onContextMenu={(event) => openApiMenu(event, request)}
@@ -593,7 +665,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
           x={contextMenu()!.x}
           y={contextMenu()!.y}
           items={[
-            { label: "新建目录", icon: "folder", onSelect: props.onNewFolder },
+            { label: "新建目录", icon: "folder", onSelect: () => props.onNewFolder() },
             { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions() },
             { label: "新建数据库连接", icon: "database", children: databaseConnectionActions() },
             { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(folderId() ?? undefined, "api") },
@@ -606,6 +678,16 @@ export const AssetList: Component<AssetListProps> = (props) => {
             { label: "更多", icon: "chevronDown", children: moreActions() },
           ]}
           onClose={() => setContextMenu(null)}
+        />
+      </Show>
+
+      <Show when={folderMenu()}>
+        <AssetContextMenu
+          x={folderMenu()!.x}
+          y={folderMenu()!.y}
+          title={folderMenu()!.folder.name}
+          items={folderMenuItems(folderMenu()!.folder)}
+          onClose={closeMenus}
         />
       </Show>
 
@@ -659,7 +741,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
                 { label: "新标签页打开", icon: "plus", onSelect: () => props.onConnect(connectionMenu()!.connection) },
                 { label: "新窗口打开", icon: "copyPlus", disabled: true },
                 { label: "同屏打开", icon: "view", disabled: true },
-                { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: props.onNewFolder },
+                { label: "新建目录", icon: "folder", separatorBefore: true, onSelect: () => props.onNewFolder() },
                 { label: "新建终端连接", icon: "terminal", children: terminalConnectionActions() },
                 { label: "新建数据库连接", icon: "database", children: databaseConnectionActions() },
                 { label: "新建接口请求", icon: "globe", separatorBefore: true, onSelect: () => props.onNewConnection(connectionMenu()!.connection.folder_id, "api") },

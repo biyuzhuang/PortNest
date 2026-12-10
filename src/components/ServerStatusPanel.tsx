@@ -178,7 +178,7 @@ export const ServerStatusPanel: Component<ServerStatusPanelProps> = (props) => {
                 </div>
 
                 <div class="server-metrics">
-                  <Show when={s?.metrics} fallback={<div class="metrics-loading">加载中...</div>}>
+                  <Show when={s?.metrics} fallback={<div class="metrics-loading" role="status" aria-live="polite">加载中...</div>}>
                     <div class="metric">
                       <div class="metric-label">CPU</div>
                       <div class="metric-bar">

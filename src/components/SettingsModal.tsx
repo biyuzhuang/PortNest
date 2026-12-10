@@ -13,6 +13,7 @@ import {
   type TabLabelMode, type TableCacheMode, type TextAlignMode, type ScrollMode,
 } from "../stores/databaseSettings";
 import { uiStore, type WindowCloseAction } from "../stores/uiStore";
+import { tabSettings, setTabSettings } from "../stores/tabSettings";
 import {
   DEFAULT_FILE_COLUMNS, FILE_COLUMN_OPTIONS, patchFileViewOptions, readFileViewColumns, readShowHiddenFiles,
   subscribeFileViewOptions, writeFileViewColumns, type FileColumnKey, type FileViewColumns,
@@ -1019,7 +1020,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3>基本</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <label class="settings-row-unavailable"><span><b>中键关闭标签</b><small>使用鼠标中键快速关闭标签页</small></span><DisabledToggle /></label>
+                  <label><span><b>中键关闭标签</b><small>使用鼠标中键快速关闭标签页</small></span><Toggle checked={tabSettings().middleClickCloseTab} onChange={value => setTabSettings({ middleClickCloseTab: value })} /></label>
                   <label class="settings-row-unavailable"><span><b>界面动画</b><small>启用窗口和菜单过渡效果</small></span><DisabledToggle /></label>
                   <label><span><b>关闭主窗口时</b><small>标题栏关闭按钮的行为</small></span><select value={uiStore.windowCloseAction()} onChange={event => uiStore.setWindowCloseAction(event.currentTarget.value as WindowCloseAction)}><option value="ask">每次询问</option><option value="close">退出应用</option><option value="fold">折叠到托盘</option></select></label>
                 </div>
@@ -1043,14 +1044,14 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               </div>
               <h3>标签</h3>
               <div class="settings-grid">
-                <div class="settings-card settings-card-unavailable">
-                  <label class="settings-row-unavailable"><span><b>关闭前确认</b><small>关闭 SSH / 终端标签时弹出确认</small></span><DisabledToggle /></label>
-                  <label class="settings-row-unavailable"><span><b>标签闪烁提醒</b><small>非当前标签有新活动时闪烁</small></span><DisabledToggle /></label>
+                <div class="settings-card">
+                  <label><span><b>关闭前确认</b><small>关闭 SSH / 终端标签时弹出确认</small></span><Toggle checked={terminalSettings().confirmBeforeClose} onChange={value => updateSetting("confirmBeforeClose", value)} /></label>
+                  <label><span><b>标签闪烁提醒</b><small>非当前标签有新活动时闪烁</small></span><Toggle checked={tabSettings().tabActivityFlash} onChange={value => setTabSettings({ tabActivityFlash: value })} /></label>
                 </div>
-                <div class="settings-card settings-card-unavailable">
-                  <label class="settings-row-unavailable"><span><b>多行标签</b><small>标签过多时多行显示</small></span><DisabledToggle /></label>
-                  <label class="settings-row-unavailable"><span><b>自动缩短标签</b><small>空间不足时优先缩小标签</small></span><DisabledToggle /></label>
-                  <label class="settings-row-unavailable"><span><b>恢复上次标签</b><small>启动时恢复上次打开的标签</small></span><DisabledToggle /></label>
+                <div class="settings-card">
+                  <label><span><b>多行标签</b><small>标签过多时多行显示</small></span><Toggle checked={tabSettings().multiRowTabs} onChange={value => setTabSettings({ multiRowTabs: value })} /></label>
+                  <label><span><b>自动缩短标签</b><small>空间不足时优先缩小标签</small></span><Toggle checked={tabSettings().autoShrinkTabs} onChange={value => setTabSettings({ autoShrinkTabs: value })} /></label>
+                  <label><span><b>恢复上次标签</b><small>启动时恢复上次打开的标签</small></span><Toggle checked={tabSettings().restoreTabsOnStartup} onChange={value => setTabSettings({ restoreTabsOnStartup: value })} /></label>
                 </div>
               </div>
               <h3>编辑器</h3>
@@ -1188,8 +1189,8 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                     <div><strong>供应商</strong><span>添加模型供应商配置，聊天页可全局使用。</span></div>
                     <button type="button" class="ai-provider-add-button" onClick={() => setShowAIProviderPicker(value => !value)}>＋ 添加</button>
                     <Show when={showAIProviderPicker()}>
-                      <div class="ai-provider-picker-backdrop" onClick={() => setShowAIProviderPicker(false)}>
-                        <div class="ai-provider-picker" onClick={event => event.stopPropagation()}>
+                      <div class="ai-provider-picker-backdrop" role="presentation" onClick={() => setShowAIProviderPicker(false)}>
+                        <div class="ai-provider-picker" role="dialog" aria-modal="true" aria-label="添加模型供应商" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowAIProviderPicker(false); } }}>
                           <strong>添加供应商</strong>
                           <div class="ai-provider-picker-search">
                             <Icon name="search" size={13} />
@@ -1229,7 +1230,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                         <div class="ai-provider-copy">
                           <div class="ai-provider-title">
                             <strong>{item.display_name || aiProviderLabel(item.provider)}</strong>
-                            <span onClick={event => event.stopPropagation()}><Toggle checked={item.enabled} onChange={value => void toggleAIProvider(item, value)} /></span>
+                            <span role="presentation" onClick={event => event.stopPropagation()}><Toggle checked={item.enabled} onChange={value => void toggleAIProvider(item, value)} /></span>
                           </div>
                           <small>{aiProviderLabel(item.provider)}</small>
                           <code>{item.endpoint || "未填写 API Endpoint"}</code>
@@ -1335,7 +1336,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                               <button type="button" class="ai-model-configure" title="模型参数" aria-expanded={aiExpandedModel() === model.model} onClick={() => setAIExpandedModel(current => current === model.model ? null : model.model)}>
                                 <Icon name={aiExpandedModel() === model.model ? "chevronUp" : "settings"} size={12} />
                               </button>
-                              <span onClick={event => event.stopPropagation()}><Toggle checked={model.enabled} onChange={value => void toggleAIModel(model.model, value)} /></span>
+                              <span role="presentation" onClick={event => event.stopPropagation()}><Toggle checked={model.enabled} onChange={value => void toggleAIModel(model.model, value)} /></span>
                               <button type="button" class="ai-model-remove" title="删除模型" onClick={() => void removeAIModel(model.model)}><Icon name="trash" size={12} /></button>
                             </div>
                             <Show when={aiExpandedModel() === model.model}>

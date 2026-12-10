@@ -22,7 +22,7 @@
   flex: none;
   align-items: center;
   gap: var(--space-1);
-  color: #8a5a00;
+  color: var(--warning);
   font-size: var(--fs-11);
   white-space: nowrap;
 }
@@ -130,8 +130,8 @@
 }
 
 /* 虚拟列（生成列）整行加一点琥珀底，和自我解释的「键」列区分开 */
-.db-row.is-virtual td { background: color-mix(in srgb, #d9a441 7%, transparent); }
-.db-row.is-virtual.is-selected td { background: color-mix(in srgb, #d9a441 14%, transparent); }
+.db-row.is-virtual td { background: color-mix(in srgb, var(--warning) 7%, transparent); }
+.db-row.is-virtual.is-selected td { background: color-mix(in srgb, var(--warning) 14%, transparent); }
 
 .db-key {
   display: inline-flex;
@@ -146,8 +146,8 @@
   font-weight: 600;
   line-height: 1;
 }
-.db-key.is-pk { background: color-mix(in srgb, #d9a441 20%, transparent); color: #8a5a00; }
-:root[data-theme="dark"] .db-key.is-pk { background: color-mix(in srgb, #d9a441 26%, transparent); color: #f0c46a; }
+.db-key.is-pk { background: color-mix(in srgb, var(--warning) 20%, transparent); color: var(--warning); }
+:root[data-theme="dark"] .db-key.is-pk { background: color-mix(in srgb, var(--warning) 26%, transparent); color: var(--warning); }
 .db-key.is-fk { background: var(--accent-soft); color: var(--accent); }
 .db-key.is-uni { background: var(--surface-sunken); color: var(--text-3); }
 

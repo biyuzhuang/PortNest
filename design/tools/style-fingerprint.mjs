@@ -5,7 +5,7 @@
  *
  * Usage:
  *   node design/tools/style-fingerprint.mjs --url "http://localhost:1420/" \
- *     --evalFile design/tools/eval-open-context-menu.js \
+ *     --evalFile "<path-to-eval.js>" \
  *     --selectors ".asset-context-menu,.hexhub-context-item,.hexhub-context-header" \
  *     --out design/verify/fp-before.json [--props all|width,color,...]
  */

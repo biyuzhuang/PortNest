@@ -68,8 +68,8 @@
   color: var(--text-1);
 }
 .db-code .is-keyword { color: var(--accent); font-weight: 500; }
-.db-code .is-string { color: #2f8f5b; }
-.db-code .is-number { color: #3f6fbf; }
+.db-code .is-string { color: var(--success); }
+.db-code .is-number { color: var(--info); }
 .db-code .is-comment { color: var(--text-3); font-style: italic; }
 
 .db-code-input {
@@ -232,7 +232,7 @@
   gap: var(--space-2);
   padding: var(--space-2) var(--space-4);
   border-bottom: 1px solid var(--line);
-  background: color-mix(in srgb, #d9a441 14%, var(--surface-base));
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface-base));
   color: var(--text-1);
   font-size: var(--fs-12);
 }
@@ -243,8 +243,8 @@
 .db-messages { display: flex; flex-direction: column; margin: 0; padding: var(--space-3) var(--space-4); gap: var(--space-1); overflow: auto; list-style: none; }
 .db-messages li { display: flex; align-items: baseline; gap: var(--space-3); padding: var(--space-1) var(--space-2); border-radius: var(--r-xs); font-size: var(--fs-12); color: var(--text-2); }
 .db-messages li.is-ok { color: var(--text-2); }
-.db-messages li.is-warn { color: #8a5a00; background: color-mix(in srgb, #d9a441 10%, transparent); }
-.db-messages li.is-error { color: #b03a2e; background: color-mix(in srgb, #d44 10%, transparent); }
+.db-messages li.is-warn { color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
+.db-messages li.is-error { color: var(--danger); background: color-mix(in srgb, var(--danger) 10%, transparent); }
 .db-message-time { color: var(--text-3); font-family: var(--font-mono); font-size: var(--fs-11); }
 .db-messages em { margin-left: auto; color: var(--text-3); font-size: var(--fs-11); font-style: normal; }
 
@@ -265,18 +265,18 @@
 .db-plan-message { margin: 0; padding: var(--space-4); color: var(--text-2); font-size: var(--fs-12); }
 .db-plan-list { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-4); overflow: auto; }
 .db-plan-node { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); border: 1px solid var(--line); border-radius: var(--r-sm); background: var(--surface-base); }
-.db-plan-node.is-warning { border-color: color-mix(in srgb, #d9a441 55%, var(--line)); }
+.db-plan-node.is-warning { border-color: color-mix(in srgb, var(--warning) 55%, var(--line)); }
 .db-plan-node-head { display: flex; align-items: center; gap: var(--space-2); }
 .db-plan-node-head strong { font-size: var(--fs-12); font-weight: 500; font-family: var(--font-mono); }
-.db-plan-flag { padding: 0 var(--space-2); border-radius: var(--r-full); background: color-mix(in srgb, #d9a441 18%, transparent); color: #8a5a00; font-size: var(--fs-11); }
+.db-plan-flag { padding: 0 var(--space-2); border-radius: var(--r-full); background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); font-size: var(--fs-11); }
 .db-plan-node small { color: var(--text-3); font-family: var(--font-mono); font-size: var(--fs-11); overflow-wrap: anywhere; }
 .db-plan-track { height: var(--space-1); border-radius: var(--r-full); background: color-mix(in srgb, var(--line) 70%, transparent); overflow: hidden; }
 .db-plan-fill { display: block; height: 100%; border-radius: var(--r-full); background: var(--accent); }
-.db-plan-node.is-warning .db-plan-fill { background: #d9a441; }
+.db-plan-node.is-warning .db-plan-fill { background: var(--warning); }
 
 /* 代码高亮在暗色下的补偿：字符串与数字用更亮的同色相 */
-[data-theme="dark"] .db-code .is-string { color: #6fcf97; }
-[data-theme="dark"] .db-code .is-number { color: #82aaff; }
+[data-theme="dark"] .db-code .is-string { color: var(--success); }
+[data-theme="dark"] .db-code .is-number { color: var(--info); }
 
 /* 全库字段补全的加载提示：贴着工具栏下方一条，不占编辑器空间 */
 .db-query-hint {

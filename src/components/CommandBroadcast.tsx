@@ -115,7 +115,7 @@ export const CommandBroadcast: Component<Props> = (props) => {
     setSection("broadcast");
   };
 
-  return <div class="command-composer" role="dialog" aria-label="命令撰写栏" style={{ height: `${props.height ?? 320}px` }}>
+  return <div class="command-composer" role="region" aria-label="命令撰写栏" style={{ height: `${props.height ?? 320}px` }}>
     <div class="command-composer-layout">
       <nav class="command-composer-rail" aria-label="撰写栏设置">
         <button class={section() === "broadcast" ? "active" : ""} title="命令广播" aria-label="命令广播" onClick={() => setSection("broadcast")}>

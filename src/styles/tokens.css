@@ -46,22 +46,27 @@
   --space-8: 24px;
   --space-9: 32px;
 
-  /* type scale — seven steps；整体缩放由页面级 zoom 完成，这里保持固定像素 */
-  --fs-85: 8.5px;
-  --fs-9: 9px;
-  --fs-95: 9.5px;
-  --fs-10: 10px;
-  --fs-105: 10.5px;
-  --fs-11: 11px;
-  --fs-115: 11.5px;
-  --fs-12: 12px;
-  --fs-125: 12.5px;
-  --fs-13: 13px;
-  --fs-135: 13.5px;
-  --fs-14: 14px;
-  --fs-16: 16px;
-  --fs-18: 18px;
-  --fs-20: 20px;
+  /* type scale — 7 canonical steps. Page-level zoom is applied separately,
+     so these stay fixed pixels. Every legacy name below is an ALIAS, never an
+     extra step: 602 references across the app converge here in one edit.
+     Chinese text must never drop below 11px (design/DESIGN-SPEC.md §6.2). */
+  --fs-11: 11px;     /* meta / column heads — smallest usable Chinese */
+  --fs-12: 12px;     /* secondary text */
+  --fs-125: 12.5px;  /* terminal and monospace data */
+  --fs-13: 13px;     /* body */
+  --fs-14: 14px;     /* panel heading */
+  --fs-16: 16px;     /* page heading */
+  --fs-20: 20px;     /* dialog heading */
+
+  /* legacy aliases — keep unmigrated components working, no new steps */
+  --fs-85: var(--fs-11);
+  --fs-9: var(--fs-11);
+  --fs-95: var(--fs-11);
+  --fs-10: var(--fs-11);
+  --fs-105: var(--fs-11);
+  --fs-115: var(--fs-12);
+  --fs-135: var(--fs-14);
+  --fs-18: var(--fs-20);
 
   --font-ui: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
              "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif;
@@ -120,7 +125,31 @@
   --protocol-local: #159ca8;
   --protocol-mysql: #d75b92;
   --protocol-postgresql: #397ad4;
+
+  /* Level 3 彩区：五个模块主题色（固定常量层，不随 data-skin 变化）。
+     深色由 :root[data-theme="dark"] 覆盖；见 design/DESIGN-SPEC.md §3.1。
+     彩色只承载图形 / 淡底 / 细条，不进入文字。 */
+  --module-assets: #5a4be0;
+  /* 青与琥珀的浅色值已按 contrast-modules.py 收敛：原 #159ca8 / #e09a12
+     在外壳底色上仅 2.91:1 / 2.10:1，低于 3:1 非文本阈值。 */
+  --module-terminal: #128f9b;
+  --module-database: #397ad4;
+  --module-api: #b8770a;
+  --module-ai: #a855f7;
+  --module-default: var(--module-assets);
+
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398a2b1' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+
+/* ---------- 1a. 模块主题色 · 深色提亮版（Level 3 彩区） -------------------
+   固定常量层：不随 data-skin 变化，只随 data-theme 提亮，保证深底上
+   彩色图形 ≥ 3:1。见 design/DESIGN-SPEC.md §3.1。 */
+:root[data-theme="dark"] {
+  --module-assets: #a99bff;
+  --module-terminal: #56cfc9;
+  --module-database: #79b8ff;
+  --module-api: #f0b44e;
+  --module-ai: #d9a4ff;
 }
 
 /* ---------- 1. primitives: aurora ---------------------------------------- */

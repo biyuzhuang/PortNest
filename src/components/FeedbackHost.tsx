@@ -41,8 +41,8 @@ export const FeedbackHost = () => {
       }</For>
     </div>
     <Show when={feedback.dialog()}>{current =>
-      <div class="modal-overlay feedback-overlay" onClick={() => feedback.resolveDialog(current().kind === "confirm" ? false : null)}>
-        <section class="feedback-dialog" role="dialog" aria-modal="true" onClick={event => event.stopPropagation()}>
+      <div class="modal-overlay feedback-overlay" role="presentation" onClick={() => feedback.resolveDialog(current().kind === "confirm" ? false : null)}>
+        <section class="feedback-dialog" role="dialog" aria-modal="true" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); feedback.resolveDialog(current().kind === "confirm" ? false : null); } }}>
           <h3>{current().title}</h3>
           <p>{current().message}</p>
           <Show when={current().kind === "prompt"}>

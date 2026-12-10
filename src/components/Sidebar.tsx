@@ -831,11 +831,12 @@ export const Sidebar: Component<SidebarProps> = (props) => {
   };
 
   return (
-    <div class={`sidebar ${uiStore.assetTreeVisible() ? "" : "tree-collapsed"}`} style={`--asset-sidebar-width:${props.width || 286}px`} onClick={() => { setShowContextMenu(false); setShowFolderMenu(false); setShowApiContextMenu(false); }}>
+    <div class={`sidebar ${uiStore.assetTreeVisible() ? "" : "tree-collapsed"}`} style={`--asset-sidebar-width:${props.width || 286}px`} role="presentation" onClick={() => { setShowContextMenu(false); setShowFolderMenu(false); setShowApiContextMenu(false); }}>
       <nav class="module-rail" aria-label="功能导航">
         <div class="module-rail-primary">
           <button
             class={`module-rail-btn ${!props.aiOpen && uiStore.assetTreeVisible() ? "active" : ""}`}
+            data-module="assets"
             title={props.aiOpen || !uiStore.assetTreeVisible() ? "显示资产树" : "收起资产树"}
             aria-pressed={uiStore.assetTreeVisible()}
             onClick={() => {
@@ -855,6 +856,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           <div class="module-rail-filters" role="group" aria-label="资产筛选">
             <button
               class={`module-rail-btn ${uiStore.assetFilter() === "all" ? "active" : ""}`}
+              data-module="assets"
               title="显示全部资产"
               aria-pressed={uiStore.assetFilter() === "all"}
               onClick={() => { props.onCloseAI?.(); selectAssetFilter("all"); }}
@@ -863,6 +865,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </button>
             <button
               class={`module-rail-btn ${uiStore.assetFilter() === "terminal" ? "active" : ""}`}
+              data-module="terminal"
               title="只看终端资产"
               aria-pressed={uiStore.assetFilter() === "terminal"}
               onClick={() => { props.onCloseAI?.(); selectAssetFilter("terminal"); }}
@@ -871,6 +874,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </button>
             <button
               class={`module-rail-btn ${uiStore.assetFilter() === "database" ? "active" : ""}`}
+              data-module="database"
               title="只看数据库资产"
               aria-pressed={uiStore.assetFilter() === "database"}
               onClick={() => { props.onCloseAI?.(); selectAssetFilter("database"); }}
@@ -879,6 +883,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
             </button>
             <button
               class={`module-rail-btn ${uiStore.assetFilter() === "api" ? "active" : ""}`}
+              data-module="api"
               title="只看接口请求"
               aria-pressed={uiStore.assetFilter() === "api"}
               onClick={() => { props.onCloseAI?.(); selectAssetFilter("api"); }}
@@ -888,7 +893,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
           </div>
         </div>
         <div class="module-rail-bottom">
-          <button class={`module-rail-btn ${props.aiOpen ? "active" : ""}`} title="PortNest AI（Ctrl+Shift+A）" aria-pressed={!!props.aiOpen} onClick={() => props.onOpenAI?.()}>
+          <button class={`module-rail-btn ${props.aiOpen ? "active" : ""}`} data-module="ai" title="PortNest AI（Ctrl+Shift+A）" aria-pressed={!!props.aiOpen} onClick={() => props.onOpenAI?.()}>
             <span><ColorIcon name="ai" /></span><small>AI</small>
           </button>
           <button class="module-rail-btn" title="设置" onClick={() => { props.onCloseAI?.(); props.onOpenSettings?.(); }}>

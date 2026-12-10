@@ -1,3 +1,4 @@
+import { activateOnKeys } from "../utils/keyboard";
 import { Component, createSignal, createMemo, For, Show, onMount, onCleanup, createEffect, on } from "solid-js";
 import { listen } from "@tauri-apps/api/event";
 import { api, FileInfo, ConnectionRecord, SftpConflictPolicy } from "../utils/api";
@@ -996,6 +997,10 @@ export const FileManager: Component<FileManagerProps> = (props) => {
                 {(file) => (
                   <div
                     class={`file-row ${selectedFile()?.path === file.path ? "selected" : ""}`}
+                    role="button"
+                    tabIndex={0}
+                    aria-pressed={selectedFile()?.path === file.path}
+                    onKeyDown={activateOnKeys}
                     onClick={() => handleFileClick(file)}
                     onDblClick={() => handleFileDoubleClick(file)}
                     onContextMenu={(e) => openContextMenu(e, file)}
@@ -1064,7 +1069,7 @@ export const FileManager: Component<FileManagerProps> = (props) => {
       </Show>
 
       <Show when={showOptions()}>
-        <div class="file-options-menu" onClick={event => event.stopPropagation()}>
+        <div class="file-options-menu" role="group" aria-label="文件视图选项" onClick={event => event.stopPropagation()}>
           <div class="file-options-group" role="group" aria-label="视图">
             <div class="file-options-caption">视图</div>
             <label class="file-options-check">
@@ -1127,31 +1132,32 @@ export const FileManager: Component<FileManagerProps> = (props) => {
             </div>
           </div>
         </div>
-        <div class="file-options-overlay" onClick={() => setShowOptions(false)} />
+        <div class="file-options-overlay" aria-hidden="true" onClick={() => setShowOptions(false)} />
       </Show>
 
       <Show when={contextMenu()}>
         <div
           class="context-menu"
+          role="menu"
           style={{ left: contextMenu()!.x + "px", top: contextMenu()!.y + "px" }}
           ref={contextMenuRef}
           onClick={(e) => e.stopPropagation()}
           onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); }}
         >
-          <div class="context-menu-item" onClick={handleUpload}><span class="context-menu-icon"><Icon name="export" size={13} /></span><span>上传到当前目录</span></div>
-          <div class="context-menu-item" onClick={handleUploadDirectory}><span class="context-menu-icon"><Icon name="export" size={13} /></span><span>上传目录到当前位置</span></div>
-          <div class="context-menu-item" onClick={handleDownload}><span class="context-menu-icon"><Icon name="import" size={13} /></span><span>{contextFile()?.is_dir ? "下载目录" : "下载"}</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={handleUpload}><span class="context-menu-icon"><Icon name="export" size={13} /></span><span>上传到当前目录</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={handleUploadDirectory}><span class="context-menu-icon"><Icon name="export" size={13} /></span><span>上传目录到当前位置</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={handleDownload}><span class="context-menu-icon"><Icon name="import" size={13} /></span><span>{contextFile()?.is_dir ? "下载目录" : "下载"}</span></div>
           <div class="context-menu-divider" />
-          <div class="context-menu-item" onClick={() => openNewEntryDialog("folder")}><span class="context-menu-icon"><Icon name="folder" size={13} /></span><span>新建文件夹</span></div>
-          <div class="context-menu-item" onClick={() => openNewEntryDialog("file")}><span class="context-menu-icon"><Icon name="plus" size={13} /></span><span>新建文件</span></div>
-          <div class="context-menu-item" onClick={handleCopyPath}><span class="context-menu-icon"><Icon name="copy" size={13} /></span><span>复制路径</span></div>
-          <div class="context-menu-item" onClick={() => { setContextMenu(null); refreshDirectory(); }}><span class="context-menu-icon"><Icon name="refresh" size={13} /></span><span>刷新</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={() => openNewEntryDialog("folder")}><span class="context-menu-icon"><Icon name="folder" size={13} /></span><span>新建文件夹</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={() => openNewEntryDialog("file")}><span class="context-menu-icon"><Icon name="plus" size={13} /></span><span>新建文件</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={handleCopyPath}><span class="context-menu-icon"><Icon name="copy" size={13} /></span><span>复制路径</span></div>
+          <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={() => { setContextMenu(null); refreshDirectory(); }}><span class="context-menu-icon"><Icon name="refresh" size={13} /></span><span>刷新</span></div>
           <Show when={contextFile()}>
             <div class="context-menu-divider" />
-            <Show when={!contextFile()?.is_dir}><div class="context-menu-item" onClick={openRemoteEditor}><span class="context-menu-icon"><Icon name="edit" size={13} /></span><span>编辑文本…</span></div></Show>
-            <Show when={!contextFile()?.is_dir}><div class="context-menu-item" onClick={() => { const file = contextFile(); setContextMenu(null); if (file) void openFileExternally(file); }}><span class="context-menu-icon"><Icon name="file" size={13} /></span><span>用系统默认程序打开</span></div></Show>
-            <div class="context-menu-item" onClick={openPermissionEditor}><span class="context-menu-icon"><Icon name="info" size={13} /></span><span>文件属性…</span></div>
-            <div class="context-menu-item danger" onClick={handleDelete}><span class="context-menu-icon"><Icon name="trash" size={13} /></span><span>删除</span></div>
+            <Show when={!contextFile()?.is_dir}><div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={openRemoteEditor}><span class="context-menu-icon"><Icon name="edit" size={13} /></span><span>编辑文本…</span></div></Show>
+            <Show when={!contextFile()?.is_dir}><div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={() => { const file = contextFile(); setContextMenu(null); if (file) void openFileExternally(file); }}><span class="context-menu-icon"><Icon name="file" size={13} /></span><span>用系统默认程序打开</span></div></Show>
+            <div class="context-menu-item" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={openPermissionEditor}><span class="context-menu-icon"><Icon name="info" size={13} /></span><span>文件属性…</span></div>
+            <div class="context-menu-item danger" role="menuitem" tabIndex={0} onKeyDown={activateOnKeys} onClick={handleDelete}><span class="context-menu-icon"><Icon name="trash" size={13} /></span><span>删除</span></div>
           </Show>
         </div>
       </Show>

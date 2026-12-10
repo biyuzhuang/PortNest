@@ -133,7 +133,7 @@
 .db-formview-head div { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .db-formview-head strong { font-size: var(--fs-14); }
 .db-formview-head small { color: var(--text-3); font-size: var(--fs-11); }
-.db-formview-dirty { color: #8a5a00; }
+.db-formview-dirty { color: var(--warning); }
 
 /* 字段网格：标签在上、值在下，两列铺开。原来「标签右对齐 + 值在右」的单列
    在字段多的时候一屏放不下，也不符合记录表单「逐格填写」的用法。 */
@@ -144,7 +144,7 @@
   align-items: start;
 }
 .db-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.db-field.is-dirty .db-field-value { border-color: #d9a441; background: color-mix(in srgb, #d9a441 10%, transparent); }
+.db-field.is-dirty .db-field-value { border-color: var(--warning); background: color-mix(in srgb, var(--warning) 10%, transparent); }
 .db-field-label { display: flex; align-items: center; gap: var(--space-2); text-align: left; min-width: 0; }
 .db-field-label span { color: var(--text-2); font-size: var(--fs-12); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* 类型名（尤其 enum 取值列表）不折行：一折行整条记录的行高就散了 */
@@ -181,7 +181,7 @@
 .db-record-jump { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: var(--space-2); }
 .db-record-jump .db-input { text-align: center; }
 .db-record-total { color: var(--text-3); font-size: var(--fs-11); white-space: nowrap; }
-.db-record-warn { margin: 0; color: #8a5a00; font-size: var(--fs-11); line-height: 1.5; }
+.db-record-warn { margin: 0; color: var(--warning); font-size: var(--fs-11); line-height: 1.5; }
 
 /* 导入导出 */
 

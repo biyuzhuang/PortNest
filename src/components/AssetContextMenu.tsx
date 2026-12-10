@@ -121,10 +121,12 @@ export const AssetContextMenu: Component<AssetContextMenuProps> = (props) => {
 
   return (
     <Portal>
-      <div class="hexhub-context-overlay" onClick={props.onClose} onContextMenu={event => { event.preventDefault(); props.onClose(); }} />
+      <div class="hexhub-context-overlay" aria-hidden="true" onClick={props.onClose} onContextMenu={event => { event.preventDefault(); props.onClose(); }} />
       <div
         ref={menuRef}
         class="asset-context-menu hexhub-context-menu"
+        role="menu"
+        aria-label="资产操作菜单"
         style={{ left: `${position().x}px`, top: `${position().y}px` }}
         onClick={event => event.stopPropagation()}
         onContextMenu={event => { event.preventDefault(); event.stopPropagation(); }}

@@ -8,6 +8,7 @@ import "@xterm/xterm/css/xterm.css";
 import { api, localShellDisplayName, parseLocalProfile, ConnectionRecord, SshApiError } from "../utils/api";
 import { getTerminalThemeConfig, localTerminalTheme, relativeLuminance, getTerminalSettings, getEffectiveTerminalBackgroundStyle, terminalBackgroundConfig, appearanceRevision, terminalSettingsRevision, terminalThemeRevision } from "../stores/themeStore";
 import { loadTerminalBackgroundImage, terminalBackgroundImageUrl } from "../stores/terminalBackgroundStore";
+import { tabSettings, markTabActivity } from "../stores/tabSettings";
 import { sessionStore } from "../stores/sessionStore";
 import { pathLinkStore } from "../stores/pathLinkStore";
 import { LineBuffer, evaluateCommandLine, defaultHomePath, type CwdState } from "../utils/shellCwd";
@@ -440,6 +441,8 @@ export const TerminalView: Component<TerminalViewProps> = (props) => {
       try {
         const data = await api.readShell(shellId);
         hadData = data.length > 0;
+        // 后台标签出现新输出时给标签栏一个「新活动」标记，由设置里的「标签闪烁提醒」决定是否呈现
+        if (hadData && !isVisible() && tabSettings().tabActivityFlash) markTabActivity(sessionKey);
         const writeData = data ? handleTerminalQueries(data) : "";
         if (data && !isLocal()) {
           parseCwdOutput(data);

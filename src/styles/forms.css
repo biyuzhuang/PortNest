@@ -90,6 +90,3 @@ input[type="radio"] {
   color: var(--on-accent);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  input, select, textarea { transition: none; }
-}

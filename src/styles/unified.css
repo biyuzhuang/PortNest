@@ -1,0 +1,204 @@
+/* =============================================================================
+   PortNest unified component contract
+
+   The single source for cross-cutting states that used to be re-declared in
+   20+ stylesheets (focus, motion, numeric alignment, state aliases).
+   Loaded LAST from src/index.tsx so it settles equal-specificity ties.
+   It owns states only — page geometry stays in the page stylesheets.
+   ============================================================================= */
+
+/* 1. Focus — one visible treatment for every interactive element.
+   Form controls are deliberately excluded: styles/forms.css already gives them
+   a border + glow treatment, and an outline on top would draw a double ring. */
+:where(button, [role="button"], a, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* 2. Motion — one global rule replaces the 17 duplicated per-file blocks.
+   The !important here is intentional and is the only remaining use in the app:
+   a universal selector has zero specificity and would otherwise be beaten by
+   every component rule. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* 3. Numeric alignment — live latency / size / duration / count readouts stop
+   shifting their neighbours while updating. */
+:where(.mono, .asset-mono, .is-mono, .asset-latency, .app-statusbar-item.mono,
+       .overview-tile-value, .overview-core-value, .metric-value, .stat-value,
+       .db-count, .conn-count, .folder-count, .api-env-count,
+       .file-manager-summary-count, .folder-name-count) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 4. State colours — one semantic alias set for chrome. Protocol identity
+   colours remain restricted to icons and badges. A state is never carried by
+   colour alone: always pair it with a dot shape and a text label. */
+:root {
+  --state-online: var(--success);
+  --state-degraded: var(--warning);
+  --state-offline: var(--text-3);
+  --state-error: var(--danger);
+  --state-info: var(--info);
+  --focus-ring-width: 2px;
+  --selected-bar: 2px;
+}
+
+/* 5. Breakpoint contract (CSS has no custom media queries, so this is the
+   written contract every stylesheet must follow).
+     >= 1280       full four-column workspace
+     1024 - 1279   compact asset tree, file panel may float
+     960 - 1023    asset tree collapses to rail, file panel hidden by default
+     < 960         rail + main content only
+   Minimum desktop window: 960 x 600 — unchanged.
+   Component-level widths (dialog, settings card) keep their own smaller
+   breakpoints; only window-level layout follows the three tiers above. */
+
+/* 6. Empty / loading / error state language.
+   One three-part pattern across every workspace: icon block -> title -> hint
+   -> a single secondary action. Page stylesheets still own all layout
+   (display, flex, padding, width, margin) and any deliberate type size or
+   accent-coloured icon block. This layer only supplies semantic ink and a
+   readable 12px baseline where a page did not define one. Chinese text never
+   falls below 11px. */
+:is(
+  .asset-empty, .asset-empty-hint, .right-panel-empty, .ai-empty-state,
+  .ai-model-empty, .ai-provider-empty, .ai-config-empty, .ai-preset-empty,
+  .api-empty, .api-empty-recent, .api-history-pop-empty, .api-defaults-empty,
+  .db-empty, .db-grid-empty, .db-obj-empty, .db-info-empty,
+  .db-object-props-empty, .db-tree-empty, .db-filters-empty,
+  .key-picker-empty, .quick-switcher-empty, .status-empty, .is-empty,
+  .templates-empty
+) {
+  color: var(--text-2);
+  font-size: var(--fs-12);
+  line-height: 1.6;
+}
+/* Zero-specificity fallback: a page that deliberately sets a larger title
+   (e.g. the AI dock's 16px heading) keeps it; a page that does not gets 14px. */
+:where(
+  .asset-empty, .right-panel-empty, .ai-empty-state, .ai-model-empty,
+  .ai-provider-empty, .api-empty, .db-empty, .db-grid-empty, .db-obj-empty,
+  .key-picker-empty, .quick-switcher-empty, .status-empty, .is-empty
+) > :where(h1, h2, h3, h4, strong, b) {
+  color: var(--text-1);
+  font-size: var(--fs-14);
+  font-weight: 650;
+}
+/* Error state: colour + icon + text. Containers that already render an Icon
+   keep their own marker; plain-text containers get one injected in the last
+   rule of this file. */
+:is(.is-error, .status-error, .ai-assistant-error, .key-picker-error,
+    .db-dialog-error, .db-error, .db-report-error-code, .connect-curl-error,
+    .connect-validation-hint, .ai-config-error) {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+/* 7. Legacy alias map. These names were referenced without a definition, so
+   var() silently fell back to the inherited/initial value (e.g. the selected
+   row in the key picker lost its background). Mapping them to the semantic
+   layer makes every one of them follow the active skin and light/dark theme. */
+:root {
+  --accent-color: var(--accent);
+  --danger-color: var(--danger);
+  --warn-color: var(--warning);
+  --panel-bg: var(--surface-sunken);
+  --surface-active: var(--surface-hover);
+  --text: var(--text-1);
+  --shadow-xs: var(--shadow-card);
+  --shadow-lg: var(--shadow-modal);
+}
+
+/* 8. Loading: one ink + one reusable primitive. Existing loading labels keep
+   their own layout; the primitives below are the shared language for any new
+   loading surface and are safe to use together with role="status". */
+:is(.metrics-loading, .ai-config-loading, .db-skeleton, .api-loading,
+    .file-manager-loading) {
+  color: var(--text-2);
+  font-size: var(--fs-12);
+}
+.pn-spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--line-strong);
+  border-top-color: var(--accent);
+  border-radius: var(--r-full);
+  animation: pn-spin var(--dur-overlay) linear infinite;
+}
+.pn-skeleton {
+  border-radius: var(--r-sm);
+  background: linear-gradient(90deg, var(--surface-sunken) 25%,
+              var(--surface-hover) 50%, var(--surface-sunken) 75%);
+  background-size: 200% 100%;
+  /* Loop period, not a transition duration: intentionally outside --dur-*. */
+  animation: pn-shimmer 1.4s ease-in-out infinite;
+}
+@keyframes pn-spin { to { transform: rotate(360deg); } }
+@keyframes pn-shimmer {
+  from { background-position: 200% 0; }
+  to   { background-position: -200% 0; }
+}
+
+/* 9. Retry / recovery action. Zero-specificity so page stylesheets keep
+   their own geometry; this only fills in the type/rounding contract where a
+   page did not define one. */
+:where(.app-statusbar-retry, .transfer-retry-btn, .pn-retry) {
+  font-size: var(--fs-12);
+  font-weight: 550;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+}
+
+/* 10. Error triple-encoding: colour + icon + text. The glyph is injected only
+   for plain-text error containers — every container that already renders an
+   Icon, a status dot or its own "!" is excluded, so no duplicate marker and no
+   broken status dot. `:has()` is supported by the WebView2 runtime. */
+:is(.key-picker-error, .db-dialog-error):not(:has(svg, .status-dot))::before {
+  content: "!";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  border-radius: var(--r-full);
+  color: var(--on-accent);
+  background: var(--danger);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  vertical-align: 1px;
+}
+
+/* 11. Asset-tree count badge — one component for the section total
+   (.conn-count) and every folder count (.folder-count). Previously these two
+   were assembled from scattered declarations in App.css, Surfaces.css and
+   tree.css: the section total rendered as a small 15px outlined pill while
+   folder counts rendered as larger 18px filled rounded squares. Loaded last,
+   this single rule settles all equal-specificity ties; the drag-over state in
+   App.css keeps its higher specificity. */
+.conn-count,
+.folder-count {
+  display: inline-grid;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  place-items: center;
+  color: var(--text-3);
+  background: color-mix(in srgb, var(--ui-text) 6%, transparent);
+  border: 0;
+  border-radius: var(--r-md);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}

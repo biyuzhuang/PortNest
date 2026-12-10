@@ -99,8 +99,16 @@ const persist = () => {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
 };
 
-const hydrate = (connections: ConnectionRecord[]) => {
+/**
+ * @param restore 「设置 · 通用 · 基础 · 标签 · 恢复上次标签」；关闭时只标记完成水合，
+ *                不读取快照，但 persist() 仍会记录本次会话，重新开启后可继续恢复。
+ */
+const hydrate = (connections: ConnectionRecord[], restore = true) => {
   if (sessions().length > 0) {
+    setHydrated(true);
+    return;
+  }
+  if (!restore) {
     setHydrated(true);
     return;
   }

@@ -9,6 +9,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { initTheme } from "./stores/themeStore";
 import { initUiZoom } from "./stores/zoomStore";
 import { initDatabaseSettings } from "./stores/databaseSettings";
+import { installFocusManager } from "./utils/focusManager";
 import "./visual-refresh.css";
 // Loaded last so the asset tree can override the older global layers.
 import "./components/AssetList.css";
@@ -35,6 +36,12 @@ import "./styles/database/index.css";
 // API client workspace: shares tokens with the SSH/database chrome (28px rows,
 // 32px controls) but owns its own request/response geometry.
 import "./styles/api.css";
+// Unified component contract: focus, motion, numeric alignment and state
+// aliases. Loaded last so it settles equal-specificity ties.
+import "./styles/unified.css";
+// Level 3 彩区：模块主题色、类型色条与图标井（纯加法层，必须最后加载）。
+// 移除本行即可整体回滚到 Level 0。见 design/DESIGN-SPEC.md §3.1。
+import "./styles/color-zones.css";
 
 const isSettingsWindow = new URLSearchParams(window.location.search).get("window") === "settings";
 document.addEventListener("contextmenu", event => event.preventDefault(), { capture: true });
@@ -47,6 +54,9 @@ document.addEventListener("keydown", event => {
 initTheme();
 initUiZoom();
 initDatabaseSettings();
+// One guard covers both the main window and the standalone settings window.
+if (document.body) installFocusManager();
+else document.addEventListener("DOMContentLoaded", installFocusManager, { once: true });
 render(
   () => isSettingsWindow
     ? <>

@@ -36,7 +36,7 @@
 .sidebar-header-actions {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
 }
 
 .sidebar-header-actions button {
@@ -130,7 +130,7 @@
 .nav-section {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .nav-section-title {
@@ -145,25 +145,13 @@
   letter-spacing: .06em;
 }
 
-.conn-count {
-  display: inline-grid;
-  min-width: 16px;
-  height: 15px;
-  padding: 0 4px;
-  place-items: center;
-  color: var(--text-3);
-  background: var(--surface-sunken);
-  border: 1px solid var(--line);
-  border-radius: var(--r-full);
-  font-size: var(--fs-10);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
+/* .conn-count and .folder-count share one badge spec in styles/unified.css
+   (§11). Only layout-affecting declarations stay in the page layer. */
 
 .folder-item {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
 }
 
 .folder-header,
@@ -203,10 +191,7 @@
 }
 
 .folder-header.drag-over,
-.folder-children.drag-over {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
+.folder-children.drag-over 
 
 .connection-item.dragging {
   opacity: .5;
@@ -269,9 +254,6 @@
 
 .folder-count {
   flex: 0 0 auto;
-  color: var(--text-3);
-  font-size: var(--fs-105);
-  font-variant-numeric: tabular-nums;
 }
 
 .folder-toggle {
@@ -289,7 +271,7 @@
 .folder-children {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: 2px;
   margin-left: 8px;
   padding-left: 6px;
   border-left: 1px solid var(--line);
@@ -297,10 +279,6 @@
 
 .folder-children .connection-item {
   padding-left: var(--space-2);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .folder-toggle { transition: none; }
 }
 
 /* Flatter native tree rows; protocol colours, counts and selection bar stay. */

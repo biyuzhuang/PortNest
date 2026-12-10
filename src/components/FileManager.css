@@ -20,7 +20,7 @@
 .permission-owner-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 10px;
+  gap: 8px;
 }
 
 .remote-editor-overlay { z-index: 1200; }
@@ -31,7 +31,7 @@
   overflow: hidden;
   flex-direction: column;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: var(--bg-secondary);
   box-shadow: var(--shadow-menu);
 }
@@ -40,19 +40,19 @@
   min-height: 54px;
   align-items: center;
   gap: 12px;
-  padding: 0 14px 0 18px;
+  padding: 0 12px 0 16px;
   border-bottom: 1px solid var(--border-light);
 }
 .remote-editor-dialog > header div { min-width: 0; flex: 1; }
 .remote-editor-dialog > header strong,
 .remote-editor-dialog > header small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .remote-editor-dialog > header strong { color: var(--text-primary); font-size: var(--fs-13); }
-.remote-editor-dialog > header small { margin-top: 3px; color: var(--text-muted); font: 11px var(--font-mono); }
+.remote-editor-dialog > header small { margin-top: 4px; color: var(--text-muted); font: 11px var(--font-mono); }
 .remote-editor-dialog > header button {
   width: 28px;
   height: 28px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--text-muted);
   background: transparent;
   font-size: 19px;
@@ -64,7 +64,7 @@
   min-height: 0;
   flex: 1;
   resize: none;
-  padding: 16px 18px;
+  padding: 16px 16px;
   border: 0;
   outline: 0;
   color: var(--text-primary);
@@ -78,7 +78,7 @@
   min-height: 52px;
   align-items: center;
   gap: 8px;
-  padding: 0 14px;
+  padding: 0 12px;
   border-top: 1px solid var(--border-light);
 }
 .remote-editor-dialog > footer span { flex: 1; color: var(--text-muted); font-size: var(--fs-11); }

@@ -233,7 +233,7 @@
   font-size: var(--fs-11);
   white-space: nowrap;
 }
-.db-badge.is-key { background: color-mix(in srgb, #d9a441 18%, transparent); color: #8a5a00; }
+.db-badge.is-key { background: color-mix(in srgb, var(--warning) 18%, transparent); color: var(--warning); }
 
 .db-detail-cols { display: flex; flex: 1; min-height: 0; }
 .db-detail-main { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: var(--space-4) var(--space-5); overflow: hidden; }
@@ -317,8 +317,8 @@
 .db-structure-head em { color: var(--text-3); font-size: var(--fs-11); font-style: normal; }
 .db-structure .db-grid-wrap { flex: none; max-height: 50%; }
 /* 结构页名称前的钥匙 / 链接角标：没有样式时会直接贴着文字，看起来像乱码 */
-.db-structure .db-key-icon { display: inline-flex; vertical-align: -2px; margin-right: var(--space-2); color: #b07d14; }
-:root[data-theme="dark"] .db-structure .db-key-icon { color: #e7b45c; }
+.db-structure .db-key-icon { display: inline-flex; vertical-align: -2px; margin-right: var(--space-2); color: var(--warning); }
+:root[data-theme="dark"] .db-structure .db-key-icon { color: var(--warning); }
 
 /* 详情视图：表头加粗、全部左对齐（数字列不再右对齐，避免和名称列错位） */
 .db-grid.is-objects.is-objects thead th { font-weight: 600; }

@@ -57,7 +57,7 @@ body,
   box-shadow: var(--skin-glow);
   filter: none;
   transform: none;
-  transition: filter .16s ease, transform .16s ease, box-shadow .16s ease;
+  transition: filter var(--dur-enter) ease, transform var(--dur-enter) ease, box-shadow var(--dur-enter) ease;
 }.primary-btn:hover:not(:disabled), .btn-save:hover:not(:disabled), .asset-empty button:hover, .connect-save-button.primary:hover:not(:disabled), .ssh-key-manage-button:hover:not(:disabled), .session-transfer-primary:hover:not(:disabled), .ai-save-button:hover:not(:disabled), .ai-send-button:hover:not(:disabled), .ai-composer-footer button:hover:not(:disabled), .composer-send.primary:hover:not(:disabled), button.primary:hover:not(:disabled), .ssh-tunnel-add:hover:not(:disabled), .key-import-footer .save:hover:not(:disabled), .ai-tool-approve:hover, .tunnel-runtime-row button:hover {
   background: var(--skin-gradient);
   filter: brightness(1.07);
@@ -134,7 +134,7 @@ input[type="radio"] {
 }
 
 .session-transfer-modal .session-transfer-header {
-  padding: 20px 22px 14px;
+  padding: 20px 24px 12px;
 }
 
 .session-transfer-hero-icon {
@@ -143,7 +143,7 @@ input[type="radio"] {
   flex-basis: 46px;
   color: var(--on-brand);
   background: var(--skin-gradient);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   box-shadow: var(--skin-glow);
 }
 
@@ -165,7 +165,7 @@ input[type="radio"] {
   color: var(--ui-muted);
   background: color-mix(in srgb, var(--ui-surface) 70%, transparent);
   border: 1px solid var(--ui-line);
-  border-radius: 9px;
+  border-radius: var(--r-md);
   transform: none;
 }
 
@@ -176,8 +176,8 @@ input[type="radio"] {
 }
 
 .session-transfer-tabbar {
-  gap: 10px;
-  margin: 0 22px;
+  gap: 8px;
+  margin: 0 24px;
   padding: 0;
   background: transparent;
   border: 0;
@@ -186,11 +186,11 @@ input[type="radio"] {
 
 .session-transfer-tab {
   min-height: 58px;
-  padding: 10px 13px;
+  padding: 8px 12px;
   color: var(--ui-text);
   background: color-mix(in srgb, var(--ui-surface) 86%, var(--ui-subtle));
   border: 1px solid var(--ui-line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   box-shadow: none;
 }
 
@@ -220,7 +220,7 @@ input[type="radio"] {
   color: var(--ui-muted);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line);
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 
 .session-transfer-tab.active .session-transfer-tab-icon {
@@ -239,7 +239,7 @@ input[type="radio"] {
 .session-transfer-tab small { color: var(--ui-muted); font-size: var(--fs-105); }
 
 .session-export-hero {
-  padding: 22px;
+  padding: 24px;
   background:
     radial-gradient(circle at 92% 20%, var(--skin-wash-1), transparent 44%),
     linear-gradient(135deg, var(--skin-accent-soft), color-mix(in srgb, var(--ui-surface) 72%, var(--skin-teal-soft)));
@@ -253,7 +253,7 @@ input[type="radio"] {
   color: var(--pn-blue);
   background: color-mix(in srgb, var(--ui-surface) 56%, transparent);
   border: 1px solid var(--skin-accent-line);
-  border-radius: 999px;
+  border-radius: var(--r-full);
   font-size: var(--fs-105);
   font-weight: 650;
 }
@@ -274,7 +274,7 @@ input[type="radio"] {
   height: 72px;
   flex-basis: 72px;
   background: var(--skin-gradient);
-  border-radius: 22px;
+  border-radius: var(--r-lg);
   box-shadow: var(--skin-glow);
   transform: none;
 }
@@ -283,8 +283,8 @@ input[type="radio"] {
 
 .session-transfer-modal .session-transfer-check {
   min-height: 88px;
-  padding: 15px;
-  border-radius: 13px;
+  padding: 16px;
+  border-radius: var(--r-lg);
   background: var(--ui-surface);
 }
 
@@ -305,13 +305,13 @@ input[type="radio"] {
 .session-transfer-check.password .session-transfer-check-icon {
   color: var(--skin-warm-ink);
   background: color-mix(in srgb, var(--pn-amber) 15%, transparent);
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 
 .session-transfer-check.private-key .session-transfer-check-icon {
   color: var(--pn-blue);
   background: color-mix(in srgb, var(--pn-blue) 13%, transparent);
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 
 .session-transfer-check-copy b { font-size: var(--fs-125); }
@@ -349,7 +349,7 @@ input[type="radio"] {
   color: var(--pn-blue);
   background: var(--skin-accent-soft);
   border: 1px solid var(--skin-accent-line);
-  border-radius: 999px;
+  border-radius: var(--r-full);
 }
 
 .session-import-card {
@@ -376,7 +376,7 @@ input[type="radio"] {
   width: 42px;
   height: 42px;
   flex-basis: 42px;
-  border-radius: 13px;
+  border-radius: var(--r-lg);
 }
 
 .session-import-card.json .session-import-badge {
@@ -407,7 +407,7 @@ input[type="radio"] {
   color: var(--ui-muted);
   background: var(--ui-surface);
   border-color: var(--ui-line);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
 }
 
 .session-import-card.json .session-import-points svg { color: var(--pn-blue); }
@@ -417,7 +417,7 @@ input[type="radio"] {
   color: color-mix(in srgb, var(--pn-green) 78%, var(--ui-text));
   background: color-mix(in srgb, var(--pn-green) 10%, var(--ui-surface));
   border-color: color-mix(in srgb, var(--pn-green) 24%, var(--ui-line));
-  border-radius: 9px;
+  border-radius: var(--r-md);
 }
 
 .session-import-detected i {
@@ -435,7 +435,7 @@ input[type="radio"] {
   min-height: 38px;
   align-items: center;
   justify-content: center;
-  gap: 7px;
+  gap: 8px;
   width: 100%;
   color: var(--on-brand);
   border: 0;
@@ -443,7 +443,7 @@ input[type="radio"] {
   font-size: var(--fs-125);
   font-weight: 600;
   cursor: pointer;
-  transition: filter .16s ease, box-shadow .16s ease, transform .16s ease;
+  transition: filter var(--dur-enter) ease, box-shadow var(--dur-enter) ease, transform var(--dur-enter) ease;
 }
 
 .session-import-action.json {
@@ -515,7 +515,7 @@ input[type="radio"] {
 .connect-protocol-rail { background: var(--ui-subtle); }
 
 .connect-protocol-card {
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 
 .connect-protocol-card:hover {
@@ -651,11 +651,6 @@ input[type="radio"] {
    ========================================================= */
 
 .session-transfer-tab, .session-transfer-check, .session-import-card, .session-import-action, .primary-btn, .btn-save, .ai-send-circle {
-  transition-duration: .16s;
+  transition-duration: var(--dur-enter);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .session-transfer-tab, .session-transfer-check, .session-import-card, .session-import-action, .primary-btn, .btn-save, .ai-send-circle {
-      transition-duration: .01ms;
-    }
-}

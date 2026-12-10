@@ -7,7 +7,7 @@
    ========================================================= */
 
 .app-menu-dropdown, .context-menu, .context-submenu, .tab-context-menu, .text-context-menu, .sidebar-context-menu, .app-select-popover, .file-options-menu, .hexhub-context-menu {
-  padding: 5px;
+  padding: 6px;
   border: 1px solid var(--ui-menu-line);
   border-radius: var(--ui-radius-menu);
   color: var(--ui-text);
@@ -23,8 +23,8 @@
   height: auto;
   min-height: 32px;
   align-items: center;
-  gap: 9px;
-  padding: 5px 9px;
+  gap: 8px;
+  padding: 6px 8px;
   border: 0;
   border-radius: var(--ui-radius-row);
   color: var(--ui-text);
@@ -35,7 +35,7 @@
   line-height: 1.35;
   text-align: left;
   cursor: pointer;
-  transition: background .12s ease, color .12s ease;
+  transition: background var(--dur-hover) ease, color var(--dur-hover) ease;
 }.app-menu-item:hover, .context-menu-item:hover, .tab-context-menu-item:hover, .text-context-menu button:hover:not(:disabled), .sidebar-context-menu button:hover, .app-select-option:hover, .app-select-option.highlighted, .file-options-menu label:hover, .hexhub-context-menu .hexhub-context-item:hover:not(:disabled), .hexhub-context-menu .hexhub-context-item:focus-visible:not(:disabled) {
   color: var(--ui-text);
   background: var(--ui-menu-hover);
@@ -128,24 +128,24 @@
 .text-context-caption,
 .file-options-caption,
 .asset-context-caption {
-  padding: 7px 9px 4px;
+  padding: 8px 8px 4px;
   color: var(--ui-muted);
   font-size: var(--fs-105);
   font-weight: 600;
   letter-spacing: .04em;
   text-transform: uppercase;
 }
-.hexhub-context-header { min-height: 36px; padding: 0 6px 0 9px; border-bottom: 1px solid var(--ui-line); }
+.hexhub-context-header { min-height: 36px; padding: 0 6px 0 8px; border-bottom: 1px solid var(--ui-line); }
 .hexhub-context-header > strong { color: var(--ui-text); font-size: var(--fs-125); font-weight: 600; }
-.hexhub-context-header-actions button { width: 26px; height: 26px; border-radius: 6px; color: var(--ui-muted); }
+.hexhub-context-header-actions button { width: 26px; height: 26px; border-radius: var(--r-sm); color: var(--ui-muted); }
 .hexhub-context-header-actions button:hover:not(:disabled) {
   color: var(--ui-text);
   background: var(--ui-menu-hover);
 }
-.hexhub-context-items { padding: 5px; }
+.hexhub-context-items { padding: 6px; }
 .hexhub-context-submenu {
   top: -5px;
-  padding: 5px;
+  padding: 6px;
   border: 1px solid var(--ui-menu-line);
   border-radius: var(--ui-radius-menu);
   background: var(--ui-menu-bg);
@@ -171,7 +171,7 @@ select,
   color: var(--on-accent);
   background: var(--ui-primary);
   border: 1px solid transparent;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   box-shadow: var(--shadow-card);
   filter: none;
   transform: none;
@@ -195,15 +195,15 @@ select,
 .sidebar-header {
   height: 40px;
   min-height: 40px;
-  padding: 0 8px 0 11px;
+  padding: 0 8px 0 12px;
   background: var(--ui-surface);
   border-bottom: 1px solid var(--ui-line);
 }
-.sidebar-search { padding: 8px 9px 8px; background: var(--ui-surface); }
+.sidebar-search { padding: 8px 8px 8px; background: var(--ui-surface); }
 .sidebar-search .search-wrapper {
   height: 32px;
   border: 1px solid var(--ui-line-strong);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   background: var(--ui-input);
   box-shadow: none;
 }
@@ -212,15 +212,15 @@ select,
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--pn-blue) 14%, transparent);
 }
 .sidebar-search .search-input { font-size: var(--fs-13); }
-.sidebar-nav { padding: 4px 7px 10px; }
+.sidebar-nav { padding: 4px 8px 8px; }
 .connection-item,
 .folder-header {
   min-height: 34px;
   height: 34px;
-  padding: 4px 7px;
+  padding: 4px 8px;
   gap: 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   color: var(--ui-text);
   background: transparent;
   box-shadow: none;
@@ -243,7 +243,7 @@ select,
   width: 19px;
   height: 19px;
   flex: 0 0 19px;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   color: var(--pn-blue);
   background: color-mix(in srgb, var(--pn-blue) 11%, transparent);
   box-shadow: none;
@@ -253,12 +253,7 @@ select,
 .conn-host { font-size: var(--fs-11); }
 .folder-icon { width: 19px; height: 19px; flex: 0 0 19px; color: var(--pn-amber); }
 .folder-icon svg { width: 15px; height: 15px; }
-.folder-count {
-  min-width: 20px;
-  height: 18px;
-  padding: 0 6px;
-  background: color-mix(in srgb, var(--ui-text) 6%, transparent);
-}
+/* Badge geometry/ink lives in styles/unified.css §11 (single source). */
 
 /* Expander chevron: one glyph, rotated by state, so the animation reads. */
 
@@ -270,9 +265,9 @@ select,
   flex: 0 0 18px;
   place-items: center;
   color: var(--ui-muted);
-  transition: color .15s ease;
+  transition: color var(--dur-surface) ease;
 }
-.folder-toggle svg { width: 13px; height: 13px; transition: transform .16s ease; }
+.folder-toggle svg { width: 13px; height: 13px; transition: transform var(--dur-enter) ease; }
 /* 展开时箭头向下，折叠时指向右侧：只在图标层转一次，避免与父级旋转叠加 */
 .folder-toggle.expanded svg { transform: rotate(90deg); }
 .folder-header:hover .folder-toggle { color: var(--ui-text); }
@@ -286,7 +281,7 @@ select,
   height: 26px;
   place-items: center;
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--ui-muted);
   background: transparent;
   cursor: pointer;
@@ -314,7 +309,7 @@ select,
   border: 1px solid var(--ui-line-strong);
   box-shadow: var(--shadow-card);
 }
-.right-panel-collapse-btn { border-radius: 6px; color: var(--ui-muted); background: transparent; }
+.right-panel-collapse-btn { border-radius: var(--r-sm); color: var(--ui-muted); background: transparent; }
 
 /* =========================================================
    4. File manager
@@ -347,7 +342,7 @@ select,
 
 /* Settings AI model list */
 
-.ai-model-available-list { background: var(--ui-surface); border-color: var(--ui-line); border-radius: 7px; }
+.ai-model-available-list { background: var(--ui-surface); border-color: var(--ui-line); border-radius: var(--r-sm); }
 .ai-model-available-row { min-height: 32px; border-color: var(--ui-line); color: var(--ui-text); font-size: var(--fs-12); }
 .ai-model-available-row:hover { color: var(--ui-text); background: var(--ui-hover); }
 .ai-model-available-head { border-color: var(--ui-line); }
@@ -366,11 +361,11 @@ select,
 .ai-conversation-list > header { background: var(--ui-subtle); border-bottom: 1px solid var(--ui-line); }
 .ai-conversation-list > header strong { font-size: var(--fs-12); }
 .ai-conversation-list > header small { font-size: var(--fs-105); }
-.ai-conversation-list > header button { min-height: 28px; font-size: var(--fs-11); border-radius: 6px; }
-.ai-conversation-current { border-radius: 8px; background: var(--ui-subtle); }
+.ai-conversation-list > header button { min-height: 28px; font-size: var(--fs-11); border-radius: var(--r-sm); }
+.ai-conversation-current { border-radius: var(--r-md); background: var(--ui-subtle); }
 .ai-conversation-current strong { font-size: var(--fs-125); }
 .ai-conversation-current small { font-size: var(--fs-105); }
-.ai-conversation-item { min-height: 38px; padding: 7px 8px; border-radius: 7px; }
+.ai-conversation-item { min-height: 38px; padding: 8px 8px; border-radius: var(--r-sm); }
 .ai-conversation-item:hover { background: var(--ui-menu-hover); }
 .ai-conversation-item.active { background: var(--ui-menu-selected); box-shadow: inset 2px 0 0 var(--pn-blue); }
 .ai-conversation-item-copy strong { font-size: var(--fs-12); }
@@ -379,14 +374,14 @@ select,
 .ai-conversation-drawer > header { background: var(--ui-subtle); border-bottom: 1px solid var(--ui-line); }
 .ai-conversation-drawer > header strong { font-size: var(--fs-125); }
 .ai-conversation-drawer > header small { font-size: var(--fs-105); }
-.ai-conversation-drawer-new { min-height: 28px; font-size: var(--fs-11); border-radius: 6px; }
+.ai-conversation-drawer-new { min-height: 28px; font-size: var(--fs-11); border-radius: var(--r-sm); }
 .ai-conversation-drawer > footer { background: var(--ui-surface); border-top: 1px solid var(--ui-line); }
 .ai-conversation-drawer-toggle {
   color: var(--ui-muted);
   background: var(--ui-surface);
   border: 1px solid var(--ui-line-strong);
   border-left: 0;
-  border-radius: 0 8px 8px 0;
+  border-radius: 0 var(--r-md) var(--r-md) 0;
   box-shadow: 2px 0 8px color-mix(in srgb, var(--text-1) 6%, transparent);
 }
 .ai-conversation-drawer-toggle:hover,
@@ -399,7 +394,7 @@ select,
 .ai-model-popover,
 .agent-model-popover {
   border: 1px solid var(--ui-menu-line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--ui-surface);
   box-shadow: var(--ui-menu-shadow);
 }
@@ -407,7 +402,7 @@ select,
 .ai-preset-popover > header,
 .ai-model-popover > header,
 .agent-model-popover > header {
-  padding: 11px 13px 9px;
+  padding: 12px 12px 8px;
   background: var(--ui-subtle);
   border-bottom: 1px solid var(--ui-line);
 }
@@ -431,7 +426,7 @@ select,
 .ai-preset-item,
 .ai-preset-none {
   min-height: 40px;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
 }
 .ai-preset-item:hover,
 .ai-preset-none:hover {
@@ -443,27 +438,27 @@ select,
 }
 .ai-preset-search input { border-color: var(--ui-line-strong); background: var(--ui-input); }
 .ai-send-button { font-size: var(--fs-12); }
-.ai-composer-footer button { border-radius: 7px; font-size: var(--fs-12); }
-.ai-tool-card { border-radius: 9px; }
+.ai-composer-footer button { border-radius: var(--r-sm); font-size: var(--fs-12); }
+.ai-tool-card { border-radius: var(--r-md); }
 .ai-tool-approve { background: var(--ui-primary); border-color: transparent; }
 .ai-tool-approve:hover { background: var(--ui-primary-hover); }
 .ai-tool-approve.danger { background: var(--danger); }
 .agent-task-strip { min-height: 32px; font-size: var(--fs-105); }
 .agent-task-strip strong { font-size: var(--fs-11); }
-.ai-mode-tabs button { border-radius: 7px; }
+.ai-mode-tabs button { border-radius: var(--r-sm); }
 .ai-mode-tabs button.active { box-shadow: inset 0 -2px 0 var(--pn-blue); background: transparent; }
-.ai-mode-icon { border-radius: 6px; }
+.ai-mode-icon { border-radius: var(--r-sm); }
 
 /* AI provider picker */
 
 .ai-provider-picker {
   border: 1px solid var(--ui-menu-line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   background: var(--ui-surface);
   box-shadow: var(--ui-menu-shadow);
 }
 .ai-provider-picker-search { border-bottom: 1px solid var(--ui-line); background: var(--ui-subtle); }
-.ai-provider-picker-list button { min-height: 34px; border-radius: 6px; }
+.ai-provider-picker-list button { min-height: 34px; border-radius: var(--r-sm); }
 .ai-provider-picker-list button:hover { background: var(--ui-menu-hover); }
 
 /* Server overview: neutral cards and dark-safe gauges. */
@@ -472,7 +467,7 @@ select,
 .overview-section {
   background: var(--card-bg, var(--ui-surface));
   border: 1px solid var(--ui-line);
-  border-radius: 9px;
+  border-radius: var(--r-md);
 }
 .overview-tile,
 .overview-tile:nth-child(1),
@@ -502,7 +497,7 @@ select,
 .rail-pill.down {
   color: color-mix(in srgb, var(--pn-blue) 84%, var(--ui-text));
   background: color-mix(in srgb, var(--pn-blue) 12%, transparent);
-  border-radius: 7px;
+  border-radius: var(--r-sm);
 }
 .rail-pill.up {
   color: color-mix(in srgb, var(--pn-amber) 84%, var(--ui-text));
@@ -531,7 +526,7 @@ select,
 /* Docker dashboard */
 
 .docker-tabs { background: var(--ui-subtle); border-bottom: 1px solid var(--ui-line); }
-.docker-tab { border-radius: 6px 6px 0 0; color: var(--ui-muted); font-size: var(--fs-125); }
+.docker-tab { border-radius: var(--r-sm) var(--r-sm) 0 0; color: var(--ui-muted); font-size: var(--fs-125); }
 .docker-tab.active {
   color: var(--pn-blue);
   background: var(--ui-surface);
@@ -542,12 +537,12 @@ select,
 .docker-table tr:hover td { background: var(--ui-hover); }
 .docker-toolbar button,
 .btn-action {
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border-color: var(--ui-line-strong);
   background: var(--ui-surface);
 }
 .btn-action:hover { background: var(--ui-hover); }
-.stats-modal { background: var(--ui-surface); border-color: var(--ui-line-strong); border-radius: 12px; }
+.stats-modal { background: var(--ui-surface); border-color: var(--ui-line-strong); border-radius: var(--r-lg); }
 .stat-item { background: var(--ui-subtle); }
 .system-info h3 { font-size: var(--fs-13); }
 
@@ -559,7 +554,7 @@ select,
   color: var(--ui-text);
   background: var(--ui-surface);
   border-color: var(--ui-line-strong);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
 }
 .key-picker-table { border-color: var(--ui-line); background: var(--ui-surface); }
 .key-picker-head { background: var(--ui-subtle); color: var(--ui-muted); }
@@ -604,7 +599,7 @@ select,
 
 .workspace-drawer { background: var(--ui-surface); border-left: 1px solid var(--ui-line); }
 .workspace-drawer-header { border-bottom: 1px solid var(--ui-line); }
-.ssh-tunnel-rule { background: var(--ui-subtle); border-color: var(--ui-line); border-radius: 8px; }
+.ssh-tunnel-rule { background: var(--ui-subtle); border-color: var(--ui-line); border-radius: var(--r-md); }
 .ssh-tunnel-name,
 .ssh-tunnel-grid input,
 .ssh-tunnel-grid select {
@@ -614,7 +609,7 @@ select,
 .ssh-tunnel-grid label { font-size: var(--fs-115); }
 .tunnel-panel-actions button,
 .broadcast-select-actions button {
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   border-color: var(--ui-line-strong);
   background: var(--ui-surface);
 }
@@ -624,7 +619,7 @@ select,
   color: var(--pn-blue);
 }
 .tunnel-runtime-row { border-bottom: 1px solid var(--ui-line); }
-.tunnel-runtime-row button { border-radius: 6px; background: var(--ui-primary); }
+.tunnel-runtime-row button { border-radius: var(--r-sm); background: var(--ui-primary); }
 .tunnel-runtime-row button.danger { background: var(--ui-danger); }
 .command-composer { border-top: 1px solid var(--ui-line); }
 .session-import-card { background: var(--ui-surface); border-color: var(--ui-line); }
@@ -634,9 +629,3 @@ select,
    8. Motion
    ========================================================= */
 
-@media (prefers-reduced-motion: reduce) {
-  .folder-toggle svg,
-  .app-select-chevron {
-    transition-duration: .01ms;
-  }
-}

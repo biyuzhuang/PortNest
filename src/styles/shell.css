@@ -16,7 +16,7 @@
   flex: 0 0 var(--h-titlebar);
   align-items: center;
   gap: var(--space-4);
-  padding: 0 0 0 10px;
+  padding: 0 0 0 8px;
   background: var(--surface-shell);
   border-bottom: 1px solid var(--line);
   -webkit-app-region: drag;
@@ -26,7 +26,7 @@
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: 7px;
+  gap: 8px;
   padding: 0;
   color: var(--text-1);
   font-size: var(--fs-13);
@@ -78,7 +78,7 @@
 .titlebar-spacer {
   flex: 1;
   cursor: default;
-}.titlebar-search { display: flex; width: 220px; flex: 0 1 auto; min-width: 0; align-items: center; gap: 7px; padding: 0 8px 0 9px; color: var(--text-3); background: var(--surface-base); border: 1px solid var(--line-control); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-12); cursor: text; -webkit-app-region: no-drag; transition: border-color var(--dur-hover) ease, color var(--dur-hover) ease; }
+}.titlebar-search { display: flex; width: 220px; flex: 0 1 auto; min-width: 0; align-items: center; gap: 8px; padding: 0 8px 0 8px; color: var(--text-3); background: var(--surface-base); border: 1px solid var(--line-control); border-radius: var(--r-sm); font: inherit; font-size: var(--fs-12); cursor: text; -webkit-app-region: no-drag; transition: border-color var(--dur-hover) ease, color var(--dur-hover) ease; }
 
 .titlebar-search:hover {
   color: var(--text-2);
@@ -98,7 +98,7 @@
 
 .titlebar-search kbd {
   margin-left: 6px;
-  padding: 1px 5px;
+  padding: 2px 6px;
   border: 1px solid var(--line);
   border-radius: var(--r-xs);
   color: var(--text-3);
@@ -142,9 +142,9 @@
 .titlebar-window-controls {
   display: flex;
   align-items: center;
-  gap: 1px;
+  gap: 2px;
   margin-left: 4px;
-  padding-right: 5px;
+  padding-right: 6px;
   -webkit-app-region: no-drag;
 }
 
@@ -202,7 +202,7 @@
   align-items: center;
   justify-content: center;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   padding: 0;
   color: var(--text-3);
   background: transparent;
@@ -351,8 +351,8 @@
   max-width: 208px;
   height: var(--h-tab);
   align-items: center;
-  gap: 7px;
-  padding: 0 7px 0 9px;
+  gap: 8px;
+  padding: 0 8px 0 8px;
   color: var(--text-2);
   background: transparent;
   border: 0;
@@ -393,6 +393,43 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* ---------- 标签栏偏好（设置 · 通用 · 基础 · 标签） ---------------------- */
+
+/* 自动缩短是默认行为：空间不足时标签可收缩，超出部分靠名称省略号表达。
+   关闭后标签保持固定宽度，多出来的标签沿原来的横向滚动条查看。 */
+.session-tabs.auto-shrink .session-tab { min-width: 76px; }
+.session-tabs:not(.auto-shrink) .session-tab {
+  min-width: 160px;
+  max-width: 208px;
+  flex: 0 0 auto;
+}
+
+/* 多行标签：头部高度随行数增长，标签区最多三行，超出后内部纵向滚动。
+   右侧动作区仍贴首行，不参与换行。 */
+.session-header.multi-row {
+  height: auto;
+  min-height: var(--h-header);
+  flex: 0 0 auto;
+  align-items: flex-start;
+}
+.session-tabs.multi-row {
+  flex: 1 1 auto;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow-x: hidden;
+  overflow-y: auto;
+  max-height: calc(var(--h-tab) * 3 + 4px);
+  padding-top: 2px;
+}
+.session-header.multi-row .session-actions { align-self: flex-start; min-height: var(--h-header); }
+
+/* 非当前标签出现新输出时的闪烁提醒；状态点与名称保持各自原有配色 */
+@keyframes session-tab-activity {
+  0%, 100% { background: transparent; }
+  50% { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+}
+.session-tab.has-activity { animation: session-tab-activity 1.1s ease-in-out infinite; }
 
 .session-tab-terminal-icon {
   display: inline-grid;
@@ -473,7 +510,7 @@
 
 .session-actions .session-status-dot {
   margin-right: 4px;
-}.session-action-btn { display: inline-flex; align-items: center; gap: 5px; padding: 0 7px; color: var(--text-2); background: transparent; border: 0; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-115); white-space: nowrap; cursor: pointer; transition: color var(--dur-hover) ease, background var(--dur-hover) ease; }
+}.session-action-btn { display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; color: var(--text-2); background: transparent; border: 0; border-radius: var(--r-sm); font: inherit; font-size: var(--fs-115); white-space: nowrap; cursor: pointer; transition: color var(--dur-hover) ease, background var(--dur-hover) ease; }
 
 .session-action-btn:hover:not(:disabled) {
   color: var(--text-1);
@@ -505,7 +542,7 @@
 
 .session-encoding select {
   height: 22px;
-  padding: 0 3px;
+  padding: 0 4px;
   color: var(--text-2);
   background: transparent;
   border: 1px solid transparent;
@@ -599,26 +636,15 @@
 
 /* ---------- narrow window behaviour -------------------------------------- */
 
-@media (max-width: 1180px) {
+@media (max-width: 1280px) {
   .titlebar-search kbd { display: none; }
   .titlebar-crumb-host { display: none; }
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1024px) {
   .session-action-btn > span { display: none; }
   .session-action-btn { width: 26px; justify-content: center; padding: 0; }
 }
-
-@media (prefers-reduced-motion: reduce) {
-  .app-titlebar *,
-  .module-rail *,
-  .session-header *,
-  .app-statusbar * {
-    transition-duration: .01ms !important;
-    animation-duration: .01ms !important;
-  }
-}
-
 
 /* ---------- compact chrome -------------------------------------------------
    The app sets `min-height: var(--control-height)` (32px) on every button and

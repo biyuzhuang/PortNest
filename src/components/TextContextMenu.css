@@ -2,9 +2,9 @@
   position: fixed;
   z-index: 5000;
   width: 188px;
-  padding: 5px;
+  padding: 6px;
   border: 1px solid color-mix(in srgb, var(--border) 70%, var(--text-muted));
-  border-radius: 9px;
+  border-radius: var(--r-md);
   color: var(--text-primary);
   background: color-mix(in srgb, var(--surface-overlay, var(--bg-secondary)) 96%, transparent);
   box-shadow: var(--shadow-menu);
@@ -17,7 +17,7 @@
   to { opacity: 1; transform: none; }
 }
 .text-context-caption {
-  padding: 4px 7px 5px;
+  padding: 4px 8px 6px;
   color: var(--text-muted);
   font-size: var(--fs-95);
   font-weight: 650;
@@ -30,9 +30,9 @@
   height: 29px;
   align-items: center;
   gap: 8px;
-  padding: 0 7px;
+  padding: 0 8px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--r-sm);
   color: var(--text-primary);
   background: transparent;
   text-align: left;

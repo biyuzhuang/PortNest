@@ -26,15 +26,15 @@ body,
 .asset-sidebar {
   background: color-mix(in srgb, var(--workspace-surface) 96%, var(--pn-blue) 4%);
   border-color: var(--pn-card-border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   box-shadow: var(--pn-card-shadow);
 }
 .sidebar-search .search-wrapper { border-color: var(--workspace-line-strong); }
 .connection-item,
 .folder-header {
-  transition: background .14s ease, color .14s ease, box-shadow .14s ease, transform .14s ease;
+  transition: background var(--dur-hover) ease, color var(--dur-hover) ease, box-shadow var(--dur-hover) ease, transform var(--dur-hover) ease;
 }
-.conn-icon { border-radius: 5px; }
+.conn-icon { border-radius: var(--r-sm); }
 .folder-icon,
 .asset-folder-icon {
   color: var(--pn-amber);
@@ -46,7 +46,7 @@ body,
 .app-body > .main-content {
   background: var(--workspace-surface);
   border-color: var(--pn-card-border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   box-shadow: var(--pn-card-shadow);
 }
 .main-content,
@@ -65,7 +65,7 @@ body,
 }/* Common inputs */
 
 .ssh-field input, .ssh-field select, .ssh-field textarea, .path-input, .quick-switcher > input {
-  border-radius: 8px;
+  border-radius: var(--r-md);
   border-color: var(--workspace-line-strong);
   background: color-mix(in srgb, var(--workspace-surface) 82%, var(--workspace-subtle));
 }.ssh-field input:focus, .ssh-field select:focus, .ssh-field textarea:focus, .path-input:focus, .quick-switcher > input:focus {
@@ -107,17 +107,17 @@ button.primary:hover:not(:disabled) {
 .workspace-drawer,
 .remote-editor-dialog {
   border-color: var(--pn-card-border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-modal);
 }
 .app-toast {
   border-left: 3px solid var(--pn-blue);
-  border-radius: 10px;
+  border-radius: var(--r-md);
   box-shadow: var(--shadow-menu);
 }
 .feedback-dialog footer button,
 .key-picker-modal footer button {
-  border-radius: 8px;
+  border-radius: var(--r-md);
 }
 
 /* Connection form */
@@ -125,7 +125,7 @@ button.primary:hover:not(:disabled) {
 .ssh-config-modal,
 .connect-modal-v2 {
   border-color: var(--pn-card-border);
-  border-radius: 16px;
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-modal);
 }
 .connect-modal-header {
@@ -133,16 +133,16 @@ button.primary:hover:not(:disabled) {
   border-bottom-color: var(--workspace-line);
 }
 
-.connect-modal-kicker { padding: 3px 8px; border-radius: 999px; }
+.connect-modal-kicker { padding: 4px 8px; border-radius: var(--r-full); }
 .connect-protocol-rail { border-right-color: var(--workspace-line); }
 
-.connect-protocol-card { transition: background .15s ease, border-color .15s ease, transform .15s ease; }
+.connect-protocol-card { transition: background var(--dur-surface) ease, border-color var(--dur-surface) ease, transform var(--dur-surface) ease; }
 .connect-form-section {
   border: 1px solid var(--workspace-line);
-  border-radius: 12px;
+  border-radius: var(--r-lg);
   box-shadow: var(--shadow-card);
 }
-.connect-form-section-icon { border-radius: 8px; }
+.connect-form-section-icon { border-radius: var(--r-md); }
 .connect-auth-options button.active {
   color: var(--on-brand);
   background: var(--pn-brand-gradient);
@@ -196,20 +196,6 @@ button.primary:hover:not(:disabled) {
   animation: pn-surface-enter .17s cubic-bezier(.2, .8, .2, 1);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .module-rail-btn,
-  .connection-item,
-  .folder-header,
-  .asset-connection-row,
-  .btn-save,
-  .connect-save-button,
-  .modal-content,
-  .session-transfer-modal {
-    transition-duration: .01ms;
-    animation-duration: .01ms;
-  }
-}
-
 /* File manager surface coherence */
 
 .file-manager { color: var(--text-primary); background: var(--bg-secondary); }
@@ -237,7 +223,7 @@ button.primary:hover:not(:disabled) {
   color: var(--text-primary);
   background: var(--bg-secondary);
   border-color: var(--pn-card-border);
-  border-radius: 14px;
+  border-radius: var(--r-lg);
 }
 .key-dialog-header h2 { color: var(--text-primary); }
 .key-dialog-header p { color: var(--text-muted); }
@@ -245,7 +231,7 @@ button.primary:hover:not(:disabled) {
 .key-picker-table {
   background: var(--bg-secondary);
 }
-.key-picker-table { border-radius: 8px; }
+.key-picker-table { border-radius: var(--r-md); }
 .key-picker-footer .text-action.choose { color: var(--pn-blue); font-weight: 600; }
 
 /* Floating drawer / composer */
@@ -272,7 +258,7 @@ button.primary:hover:not(:disabled) {
 
 .app-toast.success { border-left-color: var(--pn-green); }
 .app-toast.error { border-left-color: var(--pn-red); }
-.connect-validation-hint { border-radius: 8px; }
+.connect-validation-hint { border-radius: var(--r-md); }
 
 /* Dark-mode hard-coded surface corrections */
 
@@ -300,7 +286,7 @@ button.primary:hover:not(:disabled) {
 .sidebar-header {
   background: linear-gradient(135deg, color-mix(in srgb, var(--pn-blue) 11%, transparent), color-mix(in srgb, var(--pn-teal) 3.5%, transparent));
 }
-.sidebar-header > strong { display: inline-flex; align-items: center; gap: 7px; }
+.sidebar-header > strong { display: inline-flex; align-items: center; gap: 8px; }
 .sidebar-header > strong::before {
   width: 7px;
   height: 7px;
@@ -323,17 +309,7 @@ button.primary:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--pn-blue) 36%, var(--border));
   background: linear-gradient(180deg, color-mix(in srgb, var(--pn-blue) 3%, var(--workspace-surface)) 0, var(--workspace-surface) 150px);
 }
-.app-body > .main-content::before {
-  position: absolute;
-  z-index: 6;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  background: var(--pn-brand-gradient);
-  content: "";
-  pointer-events: none;
-}
+/* No decorative accent bar: chrome is separated by surfaces, not gradients. */
 .asset-connection-row:nth-child(even) { background: color-mix(in srgb, var(--pn-blue) 1.8%, transparent); }
 .asset-connection-row:hover,
 .asset-folder-row:hover {
@@ -357,7 +333,7 @@ button.primary:hover:not(:disabled) {
   flex-basis: 22px;
   color: var(--pn-blue);
   background: color-mix(in srgb, var(--pn-blue) 10%, transparent);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
 }
 .app-menu-item:hover .app-menu-icon {
   color: var(--pn-blue);
@@ -402,24 +378,7 @@ button.primary:hover:not(:disabled) {
 .remote-editor-dialog {
   position: relative;
 }
-.modal-content::before,
-.feedback-dialog::before,
-.folder-create-dialog::before,
-.key-picker-modal::before,
-.key-import-modal::before,
-.quick-switcher::before,
-.remote-editor-dialog::before {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 3px;
-  background: var(--pn-brand-gradient);
-  border-radius: 14px 14px 0 0;
-  content: "";
-  pointer-events: none;
-}
+/* Accent bars removed — dialogs carry no decorative pseudo-elements. */
 .overview-tile:nth-child(1),
 .overview-memory-item:nth-child(1) {
   background: linear-gradient(135deg, color-mix(in srgb, var(--pn-blue) 8%, transparent), transparent);
@@ -439,7 +398,8 @@ button.primary:hover:not(:disabled) {
 
 /* ========================================================= Tone-down pass Keep the colorful card language, but remove heavy accent lines and dark icon blocks that felt visually abrupt. ========================================================= */
 
-/* Remove decorative brand lines. */
+/* Defensive: keep decorative pseudo-elements off the chrome even if another
+   layer re-introduces them. Their definitions were removed above. */
 
 .app-titlebar::after,
 .asset-sidebar::before,
@@ -532,7 +492,7 @@ button.primary:hover:not(:disabled) {
 
 /* The product mark lives in the titlebar; keep the function rail compact. */
 
-.module-rail { padding-top: 9px; }
+.module-rail { padding-top: 8px; }
 
 /* Asset tree resizing has no artificial minimum width; it collapses near zero. */
 

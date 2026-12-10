@@ -4,143 +4,13 @@ import { apiStore } from "../../stores/apiStore";
 import { connectionStore } from "../../stores/connectionStore";
 import { feedback } from "../../stores/feedbackStore";
 import { API_METHODS, defaultAuth, type ApiAuth, type ApiKv, type ApiMethod } from "../../utils/apiClient";
+import { parseCurl, curlSample } from "../../utils/apiCurl";
 
 /**
  * 新建请求：一份弹窗同时服务「手动填写」和「粘贴 cURL」。
  * 与新建连接弹窗同一视觉规格（560 宽、44 头、右侧主按钮）。
+ * cURL 解析复用 utils/apiCurl，与共享新建窗口保持同一套规则。
  */
-
-interface ParsedCurl {
-  method: string;
-  url: string;
-  headers: ApiKv[];
-  body: string;
-  bodyType: string;
-  username?: string;
-  password?: string;
-}
-
-/** 把 cURL 命令切成 token：支持单/双引号、反斜杠续行 */
-const tokenize = (raw: string): string[] => {
-  const text = raw.replace(/\\\r?\n/g, " ").replace(/\r?\n/g, " ");
-  const tokens: string[] = [];
-  let current = "";
-  let quote: '"' | "'" | null = null;
-  let started = false;
-  for (let index = 0; index < text.length; index += 1) {
-    const char = text[index];
-    if (quote) {
-      if (char === quote) quote = null;
-      else if (char === "\\" && quote === '"' && index + 1 < text.length) {
-        current += text[index + 1];
-        index += 1;
-      } else current += char;
-      continue;
-    }
-    if (char === '"' || char === "'") {
-      quote = char;
-      started = true;
-      continue;
-    }
-    if (/\s/.test(char)) {
-      if (started) {
-        tokens.push(current);
-        current = "";
-        started = false;
-      }
-      continue;
-    }
-    current += char;
-    started = true;
-  }
-  if (started) tokens.push(current);
-  return tokens;
-};
-
-export const parseCurl = (raw: string): ParsedCurl | null => {
-  const tokens = tokenize(raw.trim());
-  if (tokens.length === 0) return null;
-  if (tokens[0].toLowerCase() !== "curl") return null;
-  let method = "";
-  let url = "";
-  const headers: ApiKv[] = [];
-  let body = "";
-  let username: string | undefined;
-  let password: string | undefined;
-  const positional: string[] = [];
-  const bodyType = { value: "none" };
-
-  for (let index = 1; index < tokens.length; index += 1) {
-    const token = tokens[index];
-    const next = () => tokens[++index] ?? "";
-    switch (token) {
-      case "-X":
-      case "--request":
-        method = next().toUpperCase();
-        break;
-      case "-H":
-      case "--header": {
-        const header = next();
-        const split = header.indexOf(":");
-        if (split > 0) {
-          headers.push({ key: header.slice(0, split).trim(), value: header.slice(split + 1).trim(), enabled: true });
-        }
-        break;
-      }
-      case "-d":
-      case "--data":
-      case "--data-raw":
-      case "--data-binary": {
-        const value = next();
-        body = body ? `${body}&${value}` : value;
-        if (!method) method = "POST";
-        bodyType.value = "form";
-        break;
-      }
-      case "-u":
-      case "--user": {
-        const pair = next();
-        const split = pair.indexOf(":");
-        username = split >= 0 ? pair.slice(0, split) : pair;
-        password = split >= 0 ? pair.slice(split + 1) : "";
-        break;
-      }
-      case "--url":
-        url = next();
-        break;
-      case "-F":
-      case "--form": {
-        const value = next();
-        body = body ? `${body}&${value}` : value;
-        if (!method) method = "POST";
-        bodyType.value = "form";
-        break;
-      }
-      case "--compressed":
-      case "-s":
-      case "-i":
-      case "-v":
-      case "-k":
-      case "-L":
-      case "--insecure":
-      case "--location":
-      case "--silent":
-        break;
-      default:
-        if (token.startsWith("-")) break;
-        positional.push(token);
-    }
-  }
-  if (!url) url = positional[0] ?? "";
-  if (!url) return null;
-  if (!method) method = body ? "POST" : "GET";
-  if (bodyType.value === "form" && /^\s*[[{]/.test(body)) bodyType.value = "json";
-  return { method, url, headers, body, bodyType: bodyType.value, username, password };
-};
-
-const curlSample = `curl -X POST 'https://api.example.com/v1/login' \\
-  -H 'Content-Type: application/json' \\
-  -d '{"username":"demo","password":"secret"}'`;
 
 export const ApiNewRequestModal: Component = () => {
   const dialog = () => apiStore.newRequestDialog()!;
@@ -205,6 +75,7 @@ export const ApiNewRequestModal: Component = () => {
         name: name().trim() || result.url.replace(/^https?:\/\//, "").slice(0, 40),
         method: result.method,
         url: result.url,
+        params: result.params,
         headers: result.headers,
         body: result.body,
         bodyType: result.bodyType,
@@ -245,7 +116,7 @@ export const ApiNewRequestModal: Component = () => {
       class="modal-overlay"
       onMouseDown={event => { if (event.target === event.currentTarget) close(); }}
     >
-      <div class="api-modal" role="dialog" aria-label="新建请求" onMouseDown={event => event.stopPropagation()}>
+      <div class="api-modal" role="dialog" aria-modal="true" aria-label="新建请求" onMouseDown={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); } }}>
         <div class="api-modal-head">
           <Icon name="plus" size={15} />
           <strong>新建请求</strong>

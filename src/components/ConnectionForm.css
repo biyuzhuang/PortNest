@@ -32,7 +32,7 @@
   width: 40px;
   height: 40px;
   flex-basis: 40px;
-  border-radius: 10px;
+  border-radius: var(--r-md);
 }
 
 .connect-modal-protocol-icon svg { width: 20px; height: 20px; }
@@ -169,7 +169,7 @@
 .connect-form-card .ssh-field > span,
 .connect-form-card .ssh-color-field > label {
   gap: var(--space-2);
-  margin: 0 0 var(--space-2) 1px;
+  margin: 0 0 var(--space-2) 2px;
   font-size: var(--fs-11);
 }
 
@@ -188,7 +188,7 @@
 }
 
 .connect-form-card .ssh-field small {
-  margin-top: 3px;
+  margin-top: 4px;
   font-size: var(--fs-10);
 }
 
@@ -378,7 +378,7 @@
   font-size: var(--fs-11);
 }
 
-.db-report-warnings svg { flex: none; margin-top: 1px; }
+.db-report-warnings svg { flex: none; margin-top: 2px; }
 
 .db-report-error {
   display: flex;
@@ -432,7 +432,7 @@
 
   .connect-form-card .ssh-config-tabs {
     margin: var(--space-3) var(--space-5) 0;
-    padding: 1px;
+    padding: 2px;
   }
 
   .connect-form-card .ssh-config-tabs button {
@@ -479,7 +479,7 @@
 
   .connect-form-card .ssh-color-palette {
     height: 26px;
-    padding: 1px var(--space-1);
+    padding: 2px var(--space-1);
   }
 
   .connect-form-card .ssh-color-palette button:not(.ssh-color-clear) {
@@ -542,3 +542,66 @@
 .connect-protocol-card:disabled:hover {
   background: transparent;
 }
+
+/* ---------- 新建接口请求：cURL 导入 ------------------------------------- */
+.connect-form-card .api-input-mode {
+  display: inline-flex;
+  justify-self: start;
+  padding: 2px;
+  border-radius: var(--r-sm);
+  background: var(--surface-sunken);
+}
+.connect-form-card .api-input-mode button {
+  height: 24px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: transparent;
+  color: var(--text-3);
+  font-size: var(--fs-11);
+  cursor: pointer;
+}
+.connect-form-card .api-input-mode button.is-on {
+  background: var(--surface-base);
+  color: var(--text-1);
+  font-weight: 600;
+  box-shadow: var(--shadow-xs, 0 1px 2px rgba(0, 0, 0, .08));
+}
+.connect-form-card .ssh-field textarea.connect-curl-input {
+  min-height: 96px;
+  font-family: var(--font-mono);
+  line-height: 1.55;
+  resize: vertical;
+}
+.connect-form-card .connect-curl-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-top: calc(-1 * var(--space-2));
+}
+.connect-form-card .connect-curl-parse {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  background: var(--surface-base);
+  color: var(--text-2);
+  font-size: var(--fs-10);
+  cursor: pointer;
+}
+.connect-form-card .connect-curl-parse:hover {
+  color: var(--text-1);
+  border-color: var(--accent-line);
+}
+.connect-form-card .connect-curl-preview,
+.connect-form-card .connect-curl-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: var(--fs-10);
+  overflow-wrap: anywhere;
+}
+.connect-form-card .connect-curl-preview { color: var(--success); }
+.connect-form-card .connect-curl-error { color: var(--danger); }

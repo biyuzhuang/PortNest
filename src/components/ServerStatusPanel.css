@@ -3,7 +3,7 @@
   flex-direction: column;
   height: 100%;
   background: var(--bg-secondary);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
 }
 
@@ -31,10 +31,10 @@
 .status-actions button {
   padding: 6px 12px;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   font-size: var(--fs-12);
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all var(--dur-overlay);
 }
 
 .btn-refresh {
@@ -74,7 +74,7 @@
   flex-direction: column;
   background: var(--bg-primary);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   overflow: hidden;
 }
 
@@ -134,8 +134,8 @@
 .metric {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
+  gap: 8px;
+  margin-bottom: 8px;
 }
 
 .metric-label {
@@ -148,14 +148,14 @@
   flex: 1;
   height: 8px;
   background: var(--bg-tertiary);
-  border-radius: 4px;
+  border-radius: var(--r-xs);
   overflow: hidden;
 }
 
 .metric-fill {
   height: 100%;
-  border-radius: 4px;
-  transition: width 0.3s ease;
+  border-radius: var(--r-xs);
+  transition: width var(--dur-overlay) ease;
 }
 
 .metric-value {
@@ -194,7 +194,7 @@
 .server-error {
   padding: 12px;
   background: color-mix(in srgb, var(--danger) 10%, transparent);
-  border-radius: 6px;
+  border-radius: var(--r-sm);
   color: var(--error);
   font-size: var(--fs-12);
   text-align: center;

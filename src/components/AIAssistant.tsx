@@ -1,3 +1,4 @@
+import { activateOnKeys } from "../utils/keyboard";
 import { Component, For, Show, createEffect, createMemo, createSignal, onCleanup, onMount } from "solid-js";
 import { api, isDatabaseProtocol, type AIChatMessage, type AIProviderConfig, type ConnectionRecord } from "../utils/api";
 import { openSettingsWindow } from "../utils/settingsWindow";
@@ -965,7 +966,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
       </div>
 
         <Show when={historyOpen()}>
-          <div class="ai-conversation-drawer-scrim" onClick={() => setHistoryOpen(false)} />
+          <div class="ai-conversation-drawer-scrim" aria-hidden="true" onClick={() => setHistoryOpen(false)} />
           <aside class="ai-conversation-drawer" aria-label="AI 会话列表">
             <header>
               <span><strong>会话列表</strong><small>{conversations().length} 个对话</small></span>
@@ -975,7 +976,11 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
               <For each={sortedConversations()}>{conversation => (
                 <div
                   class={`ai-conversation-item ${conversation.id === activeConversationId() ? "active" : ""}`}
+                  role="button"
+                  tabIndex={0}
+                  aria-pressed={conversation.id === activeConversationId()}
                   onClick={() => switchConversation(conversation.id)}
+                  onKeyDown={activateOnKeys}
                 >
                   <span class="ai-conversation-item-icon"><Icon name={conversation.mode === "sql" ? "database" : conversation.mode === "terminal" ? "terminal" : "sparkles"} size={13} /></span>
                   <span class="ai-conversation-item-copy">
@@ -1001,7 +1006,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
         </Show>
 
         <main class="ai-chat-area">
-          <Show when={configLoading()}><div class="ai-config-loading"><Icon name="refresh" size={15} /> 正在读取模型配置…</div></Show>
+          <Show when={configLoading()}><div class="ai-config-loading" role="status" aria-live="polite"><Icon name="refresh" size={15} /> 正在读取模型配置…</div></Show>
           <Show when={!configLoading() && !configured()}>
             <div class="ai-setup-card">
               <span class="ai-setup-icon"><Icon name="sparkles" size={24} /></span>
@@ -1088,7 +1093,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
           </div>
           <div ref={messagesEnd} />
         </main>
-        <Show when={error()}><div class="ai-assistant-error"><Icon name="info" size={14} /><span>{error()}</span></div></Show>
+        <Show when={error()}><div class="ai-assistant-error" role="alert"><Icon name="info" size={14} /><span>{error()}</span></div></Show>
         <Show when={notice()}><div class="ai-assistant-notice"><Icon name="check" size={14} /><span>{notice()}</span></div></Show>
 
         <footer class="ai-composer">
@@ -1183,7 +1188,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
                     </button>
                     <Show when={filteredPromptPresets().length > 0} fallback={<div class="ai-preset-empty">暂无提示词预设</div>}>
                       <For each={filteredPromptPresets()}>{preset => (
-                        <div class={`ai-preset-item ${activePreset()?.id === preset.id ? "active" : ""}`} onClick={() => choosePreset(preset.id)}>
+                        <div class={`ai-preset-item ${activePreset()?.id === preset.id ? "active" : ""}`} role="button" tabIndex={0} aria-pressed={activePreset()?.id === preset.id} onClick={() => choosePreset(preset.id)} onKeyDown={activateOnKeys}>
                           <span class="ai-preset-item-icon"><Icon name="file" size={12} /></span>
                           <span class="ai-preset-item-copy"><strong>{preset.title}</strong><small>{preset.content}</small></span>
                           <button class="ai-preset-delete" title="删除预设" aria-label="删除预设" onClick={event => deletePromptPreset(preset.id, event)}><Icon name="trash" size={12} /></button>

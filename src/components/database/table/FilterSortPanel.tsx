@@ -59,7 +59,7 @@ export const FilterSortPanel: Component<Props> = props => {
   };
 
   return (
-    <div class="db-filters" role="dialog" aria-label="筛选与排序">
+    <div class="db-filters" role="region" aria-label="筛选与排序">
       <header class="db-filters-head">
         <strong>筛选与排序</strong>
         <span class="db-toolbar-spacer" />

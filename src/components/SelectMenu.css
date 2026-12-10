@@ -10,14 +10,14 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--r-md);
   color: var(--text-primary);
   background: var(--bg-input);
   text-align: left;
   cursor: pointer;
-  transition: border-color .15s ease, box-shadow .15s ease, background-color .15s ease;
+  transition: border-color var(--dur-surface) ease, box-shadow var(--dur-surface) ease, background-color var(--dur-surface) ease;
 }
 .app-select-trigger:hover:not(:disabled) {
   border-color: color-mix(in srgb, var(--accent) 26%, var(--border));
@@ -42,16 +42,16 @@
 .app-select-chevron {
   flex: 0 0 auto;
   color: var(--text-muted);
-  transition: transform .16s ease, color .16s ease;
+  transition: transform var(--dur-enter) ease, color var(--dur-enter) ease;
 }
 .app-select.open .app-select-chevron { color: var(--accent); transform: rotate(180deg); }
 .app-select-popover {
   position: fixed;
   z-index: 4000;
   overflow: hidden;
-  padding: 5px;
+  padding: 6px;
   border: 1px solid color-mix(in srgb, var(--border) 72%, var(--text-muted));
-  border-radius: 10px;
+  border-radius: var(--r-md);
   background: color-mix(in srgb, var(--surface-overlay) 97%, transparent);
   box-shadow: var(--shadow-menu);
   backdrop-filter: blur(18px);
@@ -73,7 +73,7 @@
   scrollbar-color: color-mix(in srgb, var(--text-muted) 32%, transparent) transparent;
 }
 .app-select-list::-webkit-scrollbar { width: 6px; }
-.app-select-list::-webkit-scrollbar-thumb { border-radius: 999px; background: color-mix(in srgb, var(--text-muted) 30%, transparent); }
+.app-select-list::-webkit-scrollbar-thumb { border-radius: var(--r-full); background: color-mix(in srgb, var(--text-muted) 30%, transparent); }
 .app-select-option {
   display: flex;
   width: 100%;
@@ -81,9 +81,9 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 9px;
+  padding: 6px 8px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--r-sm);
   color: var(--text-primary);
   background: transparent;
   text-align: left;
@@ -93,7 +93,7 @@
 .app-select-option.highlighted { background: color-mix(in srgb, var(--accent) 9%, var(--bg-hover)); }
 .app-select-option.selected { color: var(--accent); }
 .app-select-option:disabled { opacity: .45; cursor: not-allowed; }
-.app-select-option-copy { display: flex; min-width: 0; flex-direction: column; gap: 1px; }
+.app-select-option-copy { display: flex; min-width: 0; flex-direction: column; gap: 2px; }
 .app-select-option-copy strong { overflow: hidden; color: inherit; font-size: var(--fs-12); font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
 .app-select-option-copy small { overflow: hidden; color: var(--text-muted); font-size: var(--fs-10); text-overflow: ellipsis; white-space: nowrap; }
 .app-select-option > svg { flex: 0 0 auto; color: var(--accent); }

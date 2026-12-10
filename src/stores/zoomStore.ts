@@ -59,12 +59,28 @@ async function applyZoom(percent: number) {
       const { getCurrentWebview } = await import("@tauri-apps/api/webview");
       await getCurrentWebview().setZoom(effectiveScale);
       document.documentElement.style.removeProperty("zoom");
+      document.getElementById("pn-zoom-compensation")?.remove();
       return;
     } catch {
       // 权限未授予或 API 不可用时继续走 CSS 方案
     }
   }
+  // Browser-preview fallback: CSS `zoom` scales rendered content, but vw/vh
+  // units inside the page still resolve against the unzoomed viewport, so
+  // `.app-container { width: 100vw; height: 100vh }` overflowed by exactly the
+  // zoom factor. Inject one precise compensation rule rather than editing the
+  // shared layout; the Tauri path above never sees it.
   document.documentElement.style.zoom = String(effectiveScale);
+  let compensator = document.getElementById("pn-zoom-compensation") as HTMLStyleElement | null;
+  if (!compensator) {
+    compensator = document.createElement("style");
+    compensator.id = "pn-zoom-compensation";
+    document.head.appendChild(compensator);
+  }
+  // Doubled class raises specificity above the base `.app-container` rule
+  // without depending on the #root wrapper that Solid renders.
+  compensator.textContent =
+    `.app-container.app-container { width: calc(100vw / ${effectiveScale}); height: calc(100vh / ${effectiveScale}); }`;
 }
 
 export function setUiZoom(value: number) {

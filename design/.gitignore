@@ -7,3 +7,6 @@ verify/*
 
 # 设计稿渲染核对截图同样只留本地（单文件 HTML 已内联样式，可自行重渲染）
 api-client/shots/
+
+# 评审截图不入库（历史版本截图已清理，可用 tools/render.ps1 重新渲染）
+shots/
