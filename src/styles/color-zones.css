@@ -158,3 +158,107 @@
 :root[data-theme="dark"] .nav-btn:not(.active) {
   background: color-mix(in srgb, var(--c) 14%, transparent);
 }
+
+/* 9. 设置窗口 · Level 3 彩区延伸（2026-12-11 · §9.5）-------------------------
+   设置页此前只参与 token 收敛，彩区层未覆盖，视觉仍是单一灰紫。
+   纯加法：只在标识性元素着色；不改激活态、不改布局、不改文字色。
+   激活态仍为 var(--pn-blue) + --skin-accent-soft + 2px 实心条（§3.1 硬约束 2）。
+   彩色总面积 ≤ 6%，低于主工作区的 9–12%。 */
+
+/* 9.1 作用域：设置窗口基础色为中性石板灰；内容区由 data-module 覆盖 -------- */
+[data-module="settings"] { --c: var(--module-settings); }
+.settings-workspace,
+.settings-sidebar        { --c: var(--module-settings); }
+
+/* 9.2 侧栏分组标题：3×12px 小色块。绝对定位，不占布局空间 --------------- */
+.settings-sidebar h4 { position: relative; }
+.settings-sidebar h4::before {
+  content: "";
+  position: absolute;
+  left: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+/* 9.3 导航项：6px 类型色点，纯类型标识、不承担选中语义。
+      绝对定位到按钮既有的 16px 左内边距内，彩区开关不改变任何布局。
+      非激活 55% 不透明，激活不透明；激活底色 / 文字 / 左条均保持原样。 */
+.settings-sidebar button[data-module] { position: relative; }
+.settings-sidebar button[data-module]::before {
+  content: "";
+  position: absolute;
+  left: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 6px;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--c);
+  opacity: .55;
+}
+.settings-sidebar button.active[data-module]::before { opacity: 1; }
+.settings-sidebar button:not(.active):not(:disabled):hover {
+  background: color-mix(in srgb, var(--c) 8%, transparent);
+}
+
+/* 9.4 页标题色条 + 卡片标题 / 页内分组标题小色点 ------------------------- */
+.settings-page-heading h2::before {
+  content: "";
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  margin-right: 10px;
+  border-radius: 2px;
+  background: var(--c);
+  vertical-align: -2px;
+}
+.settings-card-title strong::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-right: 7px;
+  border-radius: 1.5px;
+  background: var(--c);
+  vertical-align: 2px;
+}
+.settings-section-title::before {
+  content: "";
+  flex: 0 0 3px;
+  width: 3px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c);
+}
+
+/* 9.5 徽标 / 快捷键键帽 / 空状态与提示块：淡彩底，文字保持中性 ----------- */
+.settings-unavailable-badge,
+.settings-shortcut-key {
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+  border-color: color-mix(in srgb, var(--c) 28%, transparent);
+}
+.templates-empty,
+.settings-unavailable-note {
+  background: color-mix(in srgb, var(--c) 8%, transparent);
+  border-left: 2px solid var(--c);
+  border-radius: var(--r-sm);
+}
+
+/* 9.6 图标按钮 hover 淡彩井（关闭按钮的 danger 态与激活态排除在外） ------ */
+.settings-inline-button:not(.danger):not(:disabled):hover,
+.settings-window-actions button:not(:last-child):hover {
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+}
+
+/* 9.7 深色：彩底略提浓度，避免被深底吞掉 -------------------------------- */
+:root[data-theme="dark"] .settings-unavailable-badge,
+:root[data-theme="dark"] .settings-shortcut-key {
+  background: color-mix(in srgb, var(--c) 22%, transparent);
+}
+:root[data-theme="dark"] .settings-sidebar button:not(.active):not(:disabled):hover {
+  background: color-mix(in srgb, var(--c) 12%, transparent);
+}

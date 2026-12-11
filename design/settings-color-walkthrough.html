@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="zh-CN" data-skin="aurora" data-theme="light">
+<head>
+<meta charset="utf-8" />
+<title>PortNest · 设置窗口彩区走查</title>
+<!-- 按 src/index.tsx 的真实加载顺序引入；SettingsModal.css 属于 App 模块图，
+     位于 index.tsx 显式 CSS 列表之前；color-zones.css 恒为最后一层。 -->
+<link rel="stylesheet" href="../src/styles/tokens.css" />
+<link rel="stylesheet" href="../src/App.css" />
+<link rel="stylesheet" href="../src/components/SettingsModal.css" />
+<link rel="stylesheet" href="../src/visual-refresh.css" />
+<link rel="stylesheet" href="../src/components/AssetList.css" />
+<link rel="stylesheet" href="../src/components/Surfaces.css" />
+<link rel="stylesheet" href="../src/components/Themes.css" />
+<link rel="stylesheet" href="../src/styles/shell.css" />
+<link rel="stylesheet" href="../src/styles/tree.css" />
+<link rel="stylesheet" href="../src/styles/panel.css" />
+<link rel="stylesheet" href="../src/styles/forms.css" />
+<link rel="stylesheet" href="../src/styles/overlays.css" />
+<link rel="stylesheet" href="../src/components/ConnectionForm.css" />
+<link rel="stylesheet" href="../src/styles/database/index.css" />
+<link rel="stylesheet" href="../src/styles/api.css" />
+<link rel="stylesheet" href="../src/styles/unified.css" />
+<link rel="stylesheet" href="../src/styles/color-zones.css" id="zones-css" />
+<style>
+  :root { --wk-bg: #eef0f4; --wk-ink: #1d2330; --wk-line: #d8dce4; --wk-card: #fff; }
+  :root[data-theme="dark"] { --wk-bg: #12151c; --wk-ink: #e6e9f0; --wk-line: #333a47; --wk-card: #1c212b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 18px 24px 26px; background: var(--wk-bg); color: var(--wk-ink);
+         font-family: -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI",
+                      "PingFang SC", "Microsoft YaHei UI", "Microsoft YaHei", sans-serif; font-size: 13px; }
+  .wk-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+  .wk-head h1 { margin: 0; font-size: 19px; font-weight: 700; letter-spacing: -.01em; }
+  .wk-head p { margin: 0; color: #6b7482; font-size: 12px; }
+  :root[data-theme="dark"] .wk-head p { color: #98a2b3; }
+  .wk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 14px;
+            padding: 9px 11px; border: 1px solid var(--wk-line); border-radius: 9px; background: var(--wk-card); }
+  .wk-bar label { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: #5c6573; }
+  :root[data-theme="dark"] .wk-bar label { color: #a9b2c0; }
+  .wk-bar select, .wk-bar button { height: 27px; padding: 0 9px; border: 1px solid var(--wk-line);
+    border-radius: 6px; background: var(--wk-bg); color: var(--wk-ink); font: inherit; font-size: 12px; cursor: pointer; }
+  .wk-bar button.on { border-color: #5a4be0; color: #5a4be0; font-weight: 600; }
+  .wk-bar .sp { flex: 1; }
+  .wk-tip { font-size: 11.5px; color: #7a8494; }
+  :root[data-theme="dark"] .wk-tip { color: #8b95a5; }
+  /* 只改走查舞台的定位，让 fixed 的设置窗口在舞台内呈现；不触碰任何应用配色规则 */
+  #wk-stage { position: relative; width: 1360px; height: 780px; margin: 0 auto; overflow: hidden;
+              border: 1px solid var(--wk-line); border-radius: 10px; box-shadow: 0 8px 30px rgba(20,28,45,.10); }
+  #wk-stage .settings-workspace { position: absolute; inset: 0; }
+  .wk-foot { max-width: 1360px; margin: 12px auto 0; font-size: 11.5px; color: #7a8494; line-height: 1.7; }
+  :root[data-theme="dark"] .wk-foot { color: #8b95a5; }
+</style>
+</head>
+<body>
+
+<div class="wk-head">
+  <h1>设置窗口 · Level 3 彩区走查</h1>
+  <p>按真实 CSS 层序加载 · 5 皮肤 × 明暗 · 19 个页面 · 可切换彩区开/关做基线对照</p>
+</div>
+
+<div class="wk-bar">
+  <label>皮肤
+    <select id="sel-skin">
+      <option value="aurora">极光</option><option value="mist">薄雾</option>
+      <option value="ember">余烬</option><option value="midnight">夜航</option>
+      <option value="frost">霜白</option>
+    </select>
+  </label>
+  <label>主题
+    <select id="sel-theme"><option value="light">浅色</option><option value="dark">深色</option></select>
+  </label>
+  <label>页面
+    <select id="sel-page"></select>
+  </label>
+  <button id="btn-zones" class="on">彩区：开</button>
+  <span class="sp"></span>
+  <span class="wk-tip">侧栏激活态恒为 --pn-blue；彩色只落在类型点 / 色条 / 淡底</span>
+</div>
+
+<div id="wk-stage">
+  <div class="settings-workspace standalone">
+    <header class="settings-topbar">
+      <div class="settings-brand"><span style="display:inline-grid;width:20px;height:20px;place-items:center;border-radius:5px;background:linear-gradient(135deg,#5a4be0,#a855f7);color:#fff;font-size:11px;font-weight:800;">P</span><span>PortNest</span></div>
+      <strong>设置</strong>
+      <div class="settings-window-actions">
+        <button title="窗口置顶" aria-label="窗口置顶">⌁</button>
+        <button title="最小化" aria-label="最小化">−</button>
+        <button title="最大化" aria-label="最大化">□</button>
+        <button title="关闭设置" aria-label="关闭设置">×</button>
+      </div>
+    </header>
+
+    <div class="settings-layout">
+      <aside class="settings-sidebar" id="sidebar"></aside>
+
+      <main class="settings-main" id="main" data-module="settings">
+        <div class="settings-page">
+          <div class="settings-page-heading">
+            <h2 id="page-title">外观</h2>
+            <p id="page-desc">控制应用主题与终端配色方案。</p>
+          </div>
+
+          <div class="settings-section-title">主题与显示</div>
+          <div class="settings-grid">
+            <div class="settings-card">
+              <div class="settings-card-title"><strong>主题风格</strong><span>切换整套界面配色与表面质感</span></div>
+              <label><span><b>主题模式</b><small>控制应用窗口、菜单和面板的明暗外观</small></span>
+                <span class="settings-disabled-select"><span>明亮</span>▾</span></label>
+              <label><span><b>终端配色</b><small>选择当前终端的主题配色</small></span>
+                <span class="settings-unavailable-badge">暂不可用</span></label>
+            </div>
+            <div class="settings-card">
+              <div class="settings-card-title"><strong>整体缩放</strong><span>文字、图标、终端和数据库一起缩放</span></div>
+              <label><span><b>缩放快捷键</b><small>按住 Ctrl 滚动鼠标滚轮，每档 10%</small></span>
+                <kbd class="settings-shortcut-key">Ctrl +</kbd></label>
+              <label><span><b>背景跟随主题</b></span>
+                <span class="settings-disabled-toggle" aria-hidden="true"><i></i></span></label>
+            </div>
+          </div>
+
+          <div class="settings-section-title">命令模板</div>
+          <div class="settings-grid settings-grid-single">
+            <div class="settings-card templates-card">
+              <div class="templates-toolbar">
+                <input class="templates-search" placeholder="搜索模板名称或命令" />
+                <button class="settings-inline-button">＋ 新增模板</button>
+              </div>
+              <p class="templates-empty">暂无模板，点击「新增模板」创建第一条命令。</p>
+              <div class="templates-list">
+                <div class="templates-row"><div class="templates-row-main"><strong>查看磁盘</strong><code>df -h</code></div></div>
+                <div class="templates-row"><div class="templates-row-main"><strong>系统负载</strong><code>uptime</code></div></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-unavailable-note" style="padding:9px 11px;margin-top:14px;">
+            该页面部分功能暂未开放；设置会自动保存并立即生效。
+          </div>
+        </div>
+      </main>
+    </div>
+  </div>
+</div>
+
+<div class="wk-foot">
+  核验点：① 侧栏 8 个分组标题前有石板灰色块；② 19 个导航项文字前有模块色小点（终端青 / 数据库蓝 / API 琥珀 / AI 品红 / 资产靛紫 / 设置灰），激活项不透明；
+  ③ 页标题左侧色条、卡片标题与分组标题小色点随当前页面模块色变化；④「暂不可用」徽标、快捷键键帽、空状态与提示块为淡彩底；
+  ⑤ 侧栏激活项仍为蓝紫色 accent，不被模块色替代。切换「彩区：关」可回到 Level 0 基线。
+</div>
+
+<script>
+const PAGES = [
+  { g: "外观", id: "appearance",      n: "基础",             m: "settings",  d: "控制应用主题与终端配色方案。" },
+  { g: "外观", id: "terminal",        n: "终端",             m: "terminal",  d: "调整终端显示、预览和文件列表布局。" },
+  { g: "通用", id: "general",         n: "基础",             m: "settings",  d: "应用启动、语言与常规行为。" },
+  { g: "通用", id: "ssh",             n: "SSH / 终端",       m: "terminal",  d: "SSH 连接与终端会话的默认参数。" },
+  { g: "通用", id: "api",             n: "接口调用",         m: "api",       d: "接口请求的默认配置与代码生成。" },
+  { g: "通用", id: "database",        n: "数据库",           m: "database",  d: "数据库连接、编辑器与结果集行为。" },
+  { g: "通用", id: "cli",             n: "CLI",              m: "terminal",  d: "命令行工具与本地终端集成。" },
+  { g: "AI",   id: "aiModels",        n: "模型配置",         m: "ai",        d: "AI 供应商、模型与调用参数。" },
+  { g: "AI",   id: "aiMcp",           n: "MCP",              m: "ai",        d: "MCP 服务与工具调用权限。" },
+  { g: "AI",   id: "aiSearch",        n: "自定义搜索引擎",   m: "ai",        d: "AI 联网搜索所用的搜索引擎。" },
+  { g: "账号", id: "account",         n: "账号",             m: "settings",  d: "账号信息与同步设置。" },
+  { g: "快捷键", id: "shortcutsBasic",    n: "基础",         m: "settings",  d: "全局快捷键。" },
+  { g: "快捷键", id: "shortcutsEditor",   n: "编辑器",       m: "settings",  d: "编辑器内快捷键。" },
+  { g: "快捷键", id: "shortcutsSsh",      n: "SSH / 终端",   m: "terminal",  d: "终端会话内快捷键。" },
+  { g: "快捷键", id: "shortcutsDatabase", n: "数据库",       m: "database",  d: "数据库工作区快捷键。" },
+  { g: "快捷键", id: "shortcutsDocker",   n: "Docker",       m: "assets",    d: "容器面板快捷键。" },
+  { g: "工具", id: "templates",       n: "命令模板",         m: "assets",    d: "管理命令广播撰写窗格共用的命令模板。" },
+  { g: "储存仓库", id: "storage",     n: "储存仓库",         m: "settings",  d: "本地数据与凭据的存储位置。" },
+  { g: "关于", id: "version",         n: "版本",             m: "settings",  d: "版本信息与更新检查。" },
+];
+const MODULE_LABEL = { settings: "设置灰", terminal: "终端青", database: "数据库蓝", api: "API 琥珀", ai: "AI 品红", assets: "资产靛紫" };
+
+const sidebar = document.getElementById("sidebar");
+const main = document.getElementById("main");
+const title = document.getElementById("page-title");
+const desc = document.getElementById("page-desc");
+const selPage = document.getElementById("sel-page");
+const selSkin = document.getElementById("sel-skin");
+const selTheme = document.getElementById("sel-theme");
+const zonesLink = document.getElementById("zones-css");
+const btnZones = document.getElementById("btn-zones");
+
+let h = "";
+let lastGroup = "";
+PAGES.forEach(function (p) {
+  if (p.g !== lastGroup) { h += '<h4 data-module="settings">' + p.g + "</h4>"; lastGroup = p.g; }
+  h += '<button data-module="' + p.m + '" data-id="' + p.id + '"><span>' + p.n + "</span></button>";
+  selPage.add(new Option(p.n + " · " + MODULE_LABEL[p.m], p.id));
+});
+sidebar.innerHTML = h;
+
+function setPage(id) {
+  const p = PAGES.find(function (x) { return x.id === id; }) || PAGES[0];
+  main.dataset.module = p.m;
+  title.textContent = p.n === "基础" ? p.g : p.n;
+  desc.textContent = p.d;
+  selPage.value = p.id;
+  Array.prototype.forEach.call(sidebar.querySelectorAll("button"), function (b) {
+    b.classList.toggle("active", b.dataset.id === p.id);
+  });
+}
+sidebar.addEventListener("click", function (e) {
+  const b = e.target.closest("button");
+  if (b) setPage(b.dataset.id);
+});
+selPage.addEventListener("change", function () { setPage(selPage.value); });
+selSkin.addEventListener("change", function () { document.documentElement.dataset.skin = selSkin.value; });
+selTheme.addEventListener("change", function () { document.documentElement.dataset.theme = selTheme.value; });
+btnZones.addEventListener("click", function () {
+  const off = zonesLink.disabled;
+  zonesLink.disabled = !off;
+  btnZones.classList.toggle("on", off);
+  btnZones.textContent = off ? "彩区：开" : "彩区：关";
+});
+
+const params = new URLSearchParams(location.search);
+selSkin.value = params.get("skin") || "aurora";
+selTheme.value = params.get("theme") || "light";
+document.documentElement.dataset.skin = selSkin.value;
+document.documentElement.dataset.theme = selTheme.value;
+setPage(params.get("page") || "appearance");
+if (params.get("zones") === "off") {
+  zonesLink.disabled = true;
+  btnZones.classList.remove("on");
+  btnZones.textContent = "彩区：关";
+}
+</script>
+</body>
+</html>

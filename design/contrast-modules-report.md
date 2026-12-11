@@ -15,15 +15,15 @@
 
 | 皮肤 | 模式 | 通过 / 总数 | 最低比值 |
 | --- | --- | --- | --- |
-| aurora | light | 32 / 32 | 2.15:1 |
-| aurora | dark | 32 / 32 | 6.63:1 |
-| ember | light | 32 / 32 | 2.15:1 |
-| ember | dark | 32 / 32 | 6.50:1 |
-| frost | light | 32 / 32 | 2.15:1 |
-| frost | dark | 32 / 32 | 6.11:1 |
-| midnight | light | 32 / 32 | 2.10:1 |
-| midnight | dark | 32 / 32 | 6.38:1 |
-| mist | light | 32 / 32 | 2.11:1 |
-| mist | dark | 32 / 32 | 6.23:1 |
+| aurora | light | 43 / 43 | 2.15:1 |
+| aurora | dark | 43 / 43 | 6.36:1 |
+| ember | light | 43 / 43 | 2.15:1 |
+| ember | dark | 43 / 43 | 6.07:1 |
+| frost | light | 43 / 43 | 2.15:1 |
+| frost | dark | 43 / 43 | 5.71:1 |
+| midnight | light | 43 / 43 | 2.10:1 |
+| midnight | dark | 43 / 43 | 5.95:1 |
+| mist | light | 43 / 43 | 2.11:1 |
+| mist | dark | 43 / 43 | 5.83:1 |
 
-**未通过项合计：0 / 320**
+**未通过项合计：0 / 430**

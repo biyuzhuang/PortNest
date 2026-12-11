@@ -22,7 +22,8 @@ TOKENS = ROOT / "src" / "styles" / "tokens.css"
 ZONES = ROOT / "src" / "styles" / "color-zones.css"
 OUT = ROOT / "design" / "contrast-modules-report.md"
 
-MODULES = ("assets", "terminal", "database", "api", "ai")
+# settings 为 2026-12-11 增设的中性设置窗口色，同样须通过 3:1 非文本阈值。
+MODULES = ("assets", "terminal", "database", "api", "ai", "settings")
 ZONE_KEYS = ("mysql", "postgresql", "highgo", "local", "docker", "ssh", "api")
 
 
@@ -104,7 +105,8 @@ def main() -> int:
                 add(skin, mode, f"{name} 图形 / {bg_name}", color, bg, ratio_hex(color, bg), 3.0)
             well = mix(color, base, 0.10)
             add(skin, mode, f"{name} 图标 / 10% 图标井", color, "#mix", ratio_rgb(hex_to_rgb(color), well), 3.0)
-            for alpha, text, tname in ((0.13, t1, "text-1"), (0.15, t2, "text-2")):
+            for alpha, text, tname in ((0.13, t1, "text-1"), (0.16, t2, "text-2"),
+                                       (0.22, t1, "text-1")):
                 bottom = mix(color, base, alpha)
                 add(skin, mode, f"{name} 彩底 {int(alpha*100)}% / {tname}", text, "#mix",
                     ratio_rgb(hex_to_rgb(text), bottom), 4.5)

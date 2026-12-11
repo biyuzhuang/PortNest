@@ -45,6 +45,18 @@ interface SettingsModalProps { onClose: () => void; standalone?: boolean; }
 type Page = "appearance" | "terminal" | "general" | "ssh" | "api" | "database" | "cli" | "aiModels" | "aiMcp" | "aiSearch" | "account" | "shortcutsBasic" | "shortcutsEditor" | "shortcutsSsh" | "shortcutsDatabase" | "shortcutsDocker" | "storage" | "templates" | "version";
 
 const SETTINGS_PAGES: Page[] = ["appearance", "terminal", "general", "ssh", "api", "database", "cli", "aiModels", "aiMcp", "aiSearch", "account", "shortcutsBasic", "shortcutsEditor", "shortcutsSsh", "shortcutsDatabase", "shortcutsDocker", "storage", "templates", "version"];
+
+/** Level 3 彩区：设置页按所属工作区取色，通用 / 账号 / 关于归中性设置色。
+ *  只作颜色标记，不参与任何逻辑；见 design/DESIGN-SPEC.md §9.5。 */
+const PAGE_MODULE: Record<Page, string> = {
+  appearance: "settings", terminal: "terminal", general: "settings",
+  ssh: "terminal", api: "api", database: "database", cli: "terminal",
+  aiModels: "ai", aiMcp: "ai", aiSearch: "ai", account: "settings",
+  shortcutsBasic: "settings", shortcutsEditor: "settings",
+  shortcutsSsh: "terminal", shortcutsDatabase: "database", shortcutsDocker: "assets",
+  templates: "assets", storage: "settings", version: "settings",
+};
+
 const isSettingsPage = (value: string | null): value is Page => Boolean(value && SETTINGS_PAGES.includes(value as Page));
 const requestedSettingsPage = (): Page => {
   const query = new URLSearchParams(window.location.search).get("page");
@@ -772,7 +784,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
   const resetFontSizeDraft = () => setFontSizeDraft(String(terminalSettings().fontSize));
 
   const navItem = (id: Page, label: string, disabled = false) => (
-    <button class={page() === id ? "active" : ""} disabled={disabled} onClick={() => !disabled && setPage(id)}>
+    <button data-module={PAGE_MODULE[id]} class={page() === id ? "active" : ""} disabled={disabled} onClick={() => !disabled && setPage(id)}>
       <span>{label}</span>
       <Show when={disabled}><small>暂不可用</small></Show>
     </button>
@@ -821,36 +833,36 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
       <div class="settings-layout">
         <aside class="settings-sidebar">
-          <h4>外观</h4>
+          <h4 data-module="settings">外观</h4>
           {navItem("appearance", "基础")}
           {navItem("terminal", "终端")}
-          <h4>通用</h4>
+          <h4 data-module="settings">通用</h4>
           {navItem("general", "基础")}
           {navItem("ssh", "SSH / 终端")}
           {navItem("api", "接口调用")}
           {navItem("database", "数据库")}
           {navItem("cli", "CLI")}
-          <h4>AI</h4>
+          <h4 data-module="settings">AI</h4>
           {navItem("aiModels", "模型配置")}
           {navItem("aiMcp", "MCP")}
           {navItem("aiSearch", "自定义搜索引擎")}
-          <h4>账号</h4>
+          <h4 data-module="settings">账号</h4>
           {navItem("account", "账号")}
-          <h4>快捷键</h4>
+          <h4 data-module="settings">快捷键</h4>
           {navItem("shortcutsBasic", "基础")}
           {navItem("shortcutsEditor", "编辑器")}
           {navItem("shortcutsSsh", "SSH / 终端")}
           {navItem("shortcutsDatabase", "数据库")}
           {navItem("shortcutsDocker", "Docker")}
-          <h4>工具</h4>
+          <h4 data-module="settings">工具</h4>
           {navItem("templates", "命令模板")}
-          <h4>储存仓库</h4>
+          <h4 data-module="settings">储存仓库</h4>
           {navItem("storage", "储存仓库")}
-          <h4>关于</h4>
+          <h4 data-module="settings">关于</h4>
           {navItem("version", "版本")}
         </aside>
 
-        <main class={`settings-main ${page() === "aiModels" ? "ai-settings-main" : ""}`}>
+        <main data-module={PAGE_MODULE[page()]} class={`settings-main ${page() === "aiModels" ? "ai-settings-main" : ""}`}>
           <Show when={page() === "appearance"}>
             <div class="settings-page">
               <div class="settings-page-heading"><h2>外观</h2><p>控制应用主题与终端配色方案。</p></div>
