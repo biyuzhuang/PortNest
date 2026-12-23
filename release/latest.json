@@ -1,11 +1,11 @@
 {
-  "version": "0.9.0",
-  "notes": "接口调用转入正式可用：新建请求默认配置、默认参数总览、cURL / Java / JavaScript / Python 代码生成、gzip 与 brotli 解码；终端新增 WorkBuddy Dark / Light 配色并修正浅底可读性；SFTP 默认编辑器、读取超时、默认保存路径、双击打开逻辑四项设置启用；文件列表显示列可配置；整体缩放 100% 对齐旧版 110% 观感。",
-  "pub_date": "2026-12-08T03:38:04Z",
+  "version": "0.9.1",
+  "notes": "界面与体验打磨：统一模块配色与组件细节契约，设置窗口纳入配色体系；正式启用标签栏五项偏好（中键关闭标签、后台标签有新输出时闪烁、多行标签、自动缩短标签、启动时恢复标签）；精简设置说明；会话标签改为描边轮廓、资产总量移入标题、导航轨激活项去除深色边、资产列表入口改为主页图标。另新增含 WebView2 的离线完整安装包，方便未安装 WebView2 的 Windows 10 机器安装。",
+  "pub_date": "2026-12-23T09:46:39Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVlByRFRrV0cxeFZ5ZUlDZzZRZE1yU2E0L3JsOFNIaW94ejh1elJIT2w1Z3E0Q29FSU8xMUF3K1NQTlFTOTR2MHgwWnpuVEZGTUNuYkdsTVk0VFg2dmdDa1hFcys3S0EwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk2NzAxMDY0CWZpbGU6UG9ydE5lc3RfMC45LjBfeDY0LXNldHVwLmV4ZQo0aGp6QkhEVTBiZTN6cjhCQ2lKZzBDZFZXY2tpQWlKM0lrYzF6bzNjYmMwY3J3eEs3cmRENk5LS0dURkxUbUNsUmF3SnlGbVc4VHpXSHNueGlhVWRBUT09Cg==",
-      "url": "https://github.com/biyuzhuang/PortNest/releases/download/v0.9.0/PortNest_0.9.0_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVlByRFRrV0cxeFZsdTB5ZkVHRU4zUWNjeFJMSTNobG5lVjhpV2dBS1M2SElTREdtck1iOHRpdko5SGZKRjJQWEcyWTVvSWVka2RsUkszYUJidmc4MldOdTJIRFhEOFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDE4MDM2CWZpbGU6UG9ydE5lc3RfMC45LjFfeDY0LXNldHVwLmV4ZQpuL0lOcUpsVzNxYSs5b3ltaEEzUW0wTG1sUlBIOENxdXlUNGNNUkorc0J3RVhXeUlhMFNJNTVLNlVnTy9IZXpwU3hqRUdrL3NybHhSU3ZhU2lYR3pDUT09Cg==",
+      "url": "https://github.com/biyuzhuang/PortNest/releases/download/v0.9.1/PortNest_0.9.1_x64-setup.exe"
     }
   }
 }
