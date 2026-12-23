@@ -6,7 +6,6 @@ import { getApiSettings, setApiSettings, type ApiSettings } from "../../utils/ap
 import { API_METHODS, parseKvList, type ApiKv } from "../../utils/apiClient";
 import {
   API_BODY_TYPES,
-  API_REQUEST_DEFAULTS,
   hasRequestDefaultsOverride,
   isRequestDefaultOverridden,
   requestDefaults,
@@ -94,31 +93,21 @@ export const ApiSettingsPage: Component = () => {
   const parsedCount = createMemo(() => envVariables().filter(row => row.key.trim()).length);
   const envActive = () => Boolean(apiStore.environments().find(item => item.id === selectedEnvId())?.active);
 
-  // 每一项都把「系统默认是什么」直接写在旁边，用户不必去翻代码；
-  // 默认值从 API_REQUEST_DEFAULTS 计算，改系统默认时这里自动跟着变。
-  const systemDefaults = createMemo(() => ({
-    headers: API_REQUEST_DEFAULTS.headers.map(row => `${row.key}: ${row.value}`).join(" · ") || "无",
-    params: API_REQUEST_DEFAULTS.params.map(row => `${row.key}=${row.value}`).join("；") || "无",
-    body: API_REQUEST_DEFAULTS.body.trim() ? API_REQUEST_DEFAULTS.body : "空",
-    bodyType: API_BODY_TYPES.find(item => item.value === API_REQUEST_DEFAULTS.bodyType)?.label ?? API_REQUEST_DEFAULTS.bodyType,
-  }));
-
   const restoreField = (field: "method" | "params" | "headers" | "bodyType" | "body") => resetRequestDefaults([field]);
 
   return (
     <div class="settings-page api-settings-page">
       <div class="settings-page-heading">
         <h2>接口调用</h2>
-        <p>HTTP 请求默认参数与可复用变量。请求全部由本机发出，不经过云端。</p>
         <span class="api-settings-scope">仅本机</span>
       </div>
 
       <div class="settings-grid">
         <div class="settings-card">
-          <div class="settings-card-title"><strong>请求默认值</strong><span>每次发送都会使用这些设置</span></div>
+          <div class="settings-card-title"><strong>请求默认值</strong></div>
 
           <label>
-            <span><b>超时时间</b><small>单个请求的最长等待时间</small></span>
+            <span><b>超时时间</b></span>
             <span class="api-inline">
               <input
                 type="number"
@@ -133,7 +122,7 @@ export const ApiSettingsPage: Component = () => {
           </label>
 
           <label>
-            <span><b>校验 HTTPS 证书</b><small>内网自签名证书可临时关闭</small></span>
+            <span><b>校验 HTTPS 证书</b></span>
             <button
               type="button"
               class={`settings-switch ${settings().verifyTls ? "on" : ""}`}
@@ -144,7 +133,7 @@ export const ApiSettingsPage: Component = () => {
           </label>
 
           <label>
-            <span><b>自动跟随跳转</b><small>关闭后 3xx 响应会直接展示</small></span>
+            <span><b>自动跟随跳转</b></span>
             <button
               type="button"
               class={`settings-switch ${settings().followRedirects ? "on" : ""}`}
@@ -155,7 +144,7 @@ export const ApiSettingsPage: Component = () => {
           </label>
 
           <label>
-            <span><b>历史保留条数</b><small>超出后只在列表中截断，不删除库内数据</small></span>
+            <span><b>历史显示条数</b></span>
             <input
               type="number"
               min="20"
@@ -169,19 +158,19 @@ export const ApiSettingsPage: Component = () => {
         </div>
 
         <div class="settings-card">
-          <div class="settings-card-title"><strong>代理与网络</strong><span>只影响接口请求，不影响 SSH / 数据库</span></div>
+          <div class="settings-card-title"><strong>代理与网络</strong></div>
           <label>
-            <span><b>代理地址</b><small>留空直连，例如 http://127.0.0.1:7897</small></span>
+            <span><b>代理地址</b><small>留空直连</small></span>
             <input
               class="api-input mono"
               value={settings().proxy}
               placeholder="http://127.0.0.1:7897"
-              style={{ width: "100%", "max-width": "260px", "font-size": "11.5px" }}
+              style={{ width: "min(260px, 68%)", "min-width": 0, "font-size": "11.5px" }}
               onInput={event => update("proxy", event.currentTarget.value)}
             />
           </label>
           <label>
-            <span><b>删除前二次确认</b><small>删除目录 / 请求时先确认</small></span>
+            <span><b>删除前二次确认</b></span>
             <button
               type="button"
               class={`settings-switch ${settings().confirmDelete ? "on" : ""}`}
@@ -190,9 +179,6 @@ export const ApiSettingsPage: Component = () => {
               onClick={() => update("confirmDelete", !settings().confirmDelete)}
             ><span /></button>
           </label>
-          <p class="settings-appearance-note">
-            证书校验、代理与超时都会随请求一起下发给 Rust 侧的 HTTP 客户端；WebView 不直接发起请求，因此不受页面 CORS 限制。
-          </p>
         </div>
       </div>
 
@@ -200,14 +186,12 @@ export const ApiSettingsPage: Component = () => {
         <div class="settings-card">
           <div class="settings-card-title">
             <strong>新建请求默认值</strong>
-            <span>新建请求时自动带入，未改动的项使用系统默认值</span>
           </div>
 
           <div class="api-defaults">
             <div class="api-defaults-row">
               <div class="api-defaults-copy">
                 <b>默认请求方法</b>
-                <small>系统默认 {API_REQUEST_DEFAULTS.method}</small>
               </div>
               <select
                 value={requestDefaults().method}
@@ -223,7 +207,6 @@ export const ApiSettingsPage: Component = () => {
             <div class="api-defaults-row">
               <div class="api-defaults-copy">
                 <b>默认请求体类型</b>
-                <small>系统默认 {systemDefaults().bodyType}</small>
               </div>
               <select
                 value={requestDefaults().bodyType}
@@ -240,8 +223,6 @@ export const ApiSettingsPage: Component = () => {
               <header class="api-defaults-head">
                 <div class="api-defaults-copy">
                   <b>默认请求头</b>
-                  <small>系统默认 {systemDefaults().headers}</small>
-                  <small>请求体为 JSON / 表单时，再按类型自动补一条 Content-Type</small>
                 </div>
                 <Show when={isRequestDefaultOverridden("headers")}>
                   <span class="api-defaults-tag is-custom">已自定义</span>
@@ -262,7 +243,6 @@ export const ApiSettingsPage: Component = () => {
               <header class="api-defaults-head">
                 <div class="api-defaults-copy">
                   <b>默认查询参数</b>
-                  <small>系统默认 {systemDefaults().params}</small>
                 </div>
                 <Show when={isRequestDefaultOverridden("params")}>
                   <span class="api-defaults-tag is-custom">已自定义</span>
@@ -283,7 +263,6 @@ export const ApiSettingsPage: Component = () => {
               <header class="api-defaults-head">
                 <div class="api-defaults-copy">
                   <b>默认请求体</b>
-                  <small>系统默认 {systemDefaults().body}；请求体类型为「无」时不发送</small>
                 </div>
                 <Show when={isRequestDefaultOverridden("body")}>
                   <span class="api-defaults-tag is-custom">已自定义</span>
@@ -293,16 +272,13 @@ export const ApiSettingsPage: Component = () => {
               <textarea
                 class="api-defaults-body"
                 value={requestDefaults().body}
-                placeholder={API_REQUEST_DEFAULTS.body || "系统默认为空"}
+                placeholder="请求体"
                 spellcheck={false}
                 onInput={event => updateRequestDefaults({ body: event.currentTarget.value })}
               />
             </div>
 
             <div class="api-env-actions">
-              <p class="settings-appearance-note">
-                这些值只决定「新建请求」的初始内容，已保存的请求不会被改写；鉴权与断言默认不预置，可在请求页按需添加。
-              </p>
               <span class="api-env-buttons">
                 <button
                   class="settings-inline-button"
@@ -341,14 +317,7 @@ export const ApiSettingsPage: Component = () => {
             </button>
           </div>
 
-          <Show
-            when={selectedEnvId()}
-            fallback={
-              <p class="settings-appearance-note" style={{ "margin-top": "10px" }}>
-                还没有环境。建一个「本地」或「测试」环境，把 baseUrl、token 这类值放进去，请求里写 <code>{"{{baseUrl}}"}</code> 就能复用。
-              </p>
-            }
-          >
+          <Show when={selectedEnvId()}>
             <div class="api-env-editor">
               <div class="api-env-head">
                 <input
@@ -384,7 +353,7 @@ export const ApiSettingsPage: Component = () => {
               </div>
               <div class="api-env-actions">
                 <p class="settings-appearance-note">
-                  变量只存在本机数据库；请求历史里保存的是已替换后的地址，敏感值请用环境变量而非直接写在请求里。
+                  请求历史会保存替换变量后的地址，请勿在地址中包含密钥。
                 </p>
                 <span class="api-env-buttons">
                   <button class="settings-inline-button danger" onClick={() => void deleteEnvironment(selectedEnvId()!)}>删除环境</button>

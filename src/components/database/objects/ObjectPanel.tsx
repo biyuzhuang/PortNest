@@ -124,8 +124,7 @@ export const ObjectPanel: Component<Props> = props => {
   };
 
   const isView = (item: DatabaseTableInfo) => item.kind === "VIEW";
-  const emptyText = () => (scope() === "views" ? "这个数据库还没有视图" : scope() === "tables" ? "这个数据库还没有表" : "这个数据库还没有表或视图");
-  const emptyHint = () => (query() ? "换个关键词试试" : scope() === "views" ? "视图会在数据库里定义后出现" : "点上方「新建表」开始设计");
+  const emptyText = () => (scope() === "views" ? "暂无视图" : scope() === "tables" ? "暂无表" : "暂无表或视图");
 
   const currentItem = createMemo(() => list().find(item => item.name === props.selectedTable) ?? null);
   /** 细节页在看什么：选中项，否则第一张表 */
@@ -287,7 +286,6 @@ export const ObjectPanel: Component<Props> = props => {
             <div class="db-grid-empty">
               <Icon name="table" size={18} />
               <p>{query() ? `没有匹配的${scopeLabel()}` : emptyText()}</p>
-              <small>{emptyHint()}</small>
             </div>
           </Show>
         </div>

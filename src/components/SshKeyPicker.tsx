@@ -152,7 +152,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
         <header class="key-dialog-header">
           <div>
             <h2 id="key-picker-title">请选择私钥</h2>
-            <p>双击或者回车选择私钥</p>
+            <p>双击或按 Enter 选择</p>
           </div>
           <button type="button" class="key-dialog-close" onClick={props.onClose} aria-label="关闭"><CloseIcon /></button>
         </header>
@@ -187,7 +187,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
               </div>
             )}</For>
             <Show when={!keys().length}>
-              <div class="key-picker-empty">还没有保存的私钥，请点击“新建”导入</div>
+              <div class="key-picker-empty">暂无私钥</div>
             </Show>
           </div>
           <Show when={error() && !showImport()}><div class="key-picker-error" role="alert">{error()}</div></Show>
@@ -208,7 +208,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
             <header class="key-dialog-header">
               <div>
                 <h2 id="key-import-title">{mode() === "import" ? "导入私钥" : "生成新的私钥"}</h2>
-                <p>{mode() === "import" ? "可直接将私钥文件拖拽进此区域" : "创建一对新的 SSH 密钥"}</p>
+                <Show when={mode() === "import"}><p>可拖入私钥文件</p></Show>
               </div>
               <button type="button" class="key-dialog-close" onClick={() => setShowImport(false)} aria-label="关闭"><CloseIcon /></button>
             </header>
@@ -217,7 +217,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
               <label class={`key-import-field ${!name().trim() ? "invalid" : ""}`}>
                 <span>名称</span>
                 <input autofocus value={name()} onInput={event => setName(event.currentTarget.value)} />
-                <small>name is a required field</small>
+                <small>请输入名称</small>
               </label>
 
               <div class="key-import-field">
@@ -235,7 +235,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
                     void readFile(event.dataTransfer?.files[0]);
                   }}
                 >
-                  <span>{fileName() || "选择私钥文件，自动填充私钥"}</span>
+                  <span>{fileName() || "选择私钥文件"}</span>
                   <span class="key-file-icon">⌾</span>
                 </button>
               </div>
@@ -243,7 +243,7 @@ export const SshKeyPicker: Component<Props> = (props) => {
               <label class={`key-import-field ${!privateKey().trim() ? "invalid" : ""}`}>
                 <span>私钥内容</span>
                 <textarea value={privateKey()} onInput={event => setPrivateKey(event.currentTarget.value)} spellcheck={false} />
-                <small>privateKey is a required field</small>
+                <small>请输入私钥</small>
               </label>
 
               <label class="key-import-field">

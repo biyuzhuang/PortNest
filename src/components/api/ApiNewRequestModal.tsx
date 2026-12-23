@@ -171,7 +171,7 @@ export const ApiNewRequestModal: Component = () => {
                   <Icon name={parsed() ? "check" : "info"} size={12} />
                   <Show
                     when={parsed()}
-                    fallback={<span>支持 -X / -H / -d / -u / --url；粘贴后自动解析方法、请求头与请求体。</span>}
+                    fallback={<span>支持 -X / -H / -d / -u / --url</span>}
                   >
                     <span style={{ color: "var(--text-2)" }}>
                       已解析：<b>{parsed()!.method}</b> {parsed()!.url}
@@ -196,22 +196,17 @@ export const ApiNewRequestModal: Component = () => {
                   ref={element => (urlInput = element)}
                   class="api-input mono"
                   value={url()}
-                  placeholder="https://api.example.com/v1/users"
+                  placeholder="https://api.example.com/v1/users 或 {{baseUrl}}/users"
                   spellcheck={false}
                   onInput={event => setUrl(event.currentTarget.value)}
                   onKeyDown={event => { if (event.key === "Enter") void submit(false); }}
                 />
               </div>
             </div>
-            <div class="api-hint" style={{ "margin-top": 0 }}>
-              <Icon name="info" size={12} />
-              <span>地址里可以直接写 <code>{"{{baseUrl}}"}</code> 这类变量，发送时会按当前环境替换。</span>
-            </div>
           </Show>
         </div>
 
         <div class="api-modal-foot">
-          <span class="api-foot-hint">请求只发往本机记录的目标，不经过云端</span>
           <button class="api-btn" onClick={close}>取消</button>
           <button class="api-btn" disabled={busy()} onClick={() => void submit(true)}>直接打开</button>
           <button class="api-btn primary" disabled={busy()} onClick={() => void submit(false)}>保存并打开</button>

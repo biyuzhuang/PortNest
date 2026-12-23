@@ -252,7 +252,6 @@ export const ServerStatusPanel: Component<ServerStatusPanelProps> = (props) => {
       <Show when={sshConnections().length === 0}>
         <div class="status-empty">
           <p>暂无 SSH 连接</p>
-          <p class="hint">添加 SSH 连接后可以实时监控服务器状态</p>
         </div>
       </Show>
     </div>

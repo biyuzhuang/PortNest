@@ -207,12 +207,6 @@
 .settings-card-title span {
   display: block;
 }
-.settings-session-note {
-  margin-top: 12px;
-  border: 1px solid var(--border-light);
-  border-radius: var(--r-md);
-  background: var(--bg-secondary);
-}
 .version-settings-page { max-width: 820px; }
 .version-card {
   display: grid;
@@ -465,8 +459,7 @@
 .settings-main { min-width: 0; margin: 0 8px 8px 0; border: 1px solid var(--settings-line); }
 .settings-page { max-width: none; margin: 0; padding: 20px 24px 36px; }
 .settings-page-heading { margin: 0 0 16px; }
-.settings-page-heading h2 { margin: 0 0 4px; color: var(--text-primary); font-weight: 650; letter-spacing: -.015em; }
-.settings-page-heading p { margin: 0; color: var(--settings-muted); }
+.settings-page-heading h2 { margin: 0; color: var(--text-primary); font-weight: 650; letter-spacing: -.015em; }
 .settings-page h3 { margin: 16px 0 8px; font-weight: 600; letter-spacing: .01em; }
 .settings-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 /* 分组标题：页内层级靠「小标题 + 上分隔线」表达，避免一堆卡片堆在一起分不清 */
@@ -548,19 +541,6 @@
 
 /* Settings availability states */
 
-.settings-unavailable-note {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 0 0 12px;
-  padding: 8px 8px;
-  border: 1px solid var(--settings-line);
-  border-radius: var(--r-sm);
-  color: var(--settings-muted);
-  background: var(--settings-panel);
-  font-size: var(--fs-10);
-}
-.settings-unavailable-note > span { flex: 1; }
 .settings-unavailable-badge {
   display: inline-flex;
   align-items: center;
@@ -814,7 +794,6 @@
 .settings-topbar > strong {
   font-size: var(--fs-14);
 }
-.settings-page-heading p { line-height: 1.5; }
 .settings-page { font-size: var(--fs-13); }
 .settings-card label > span > small { line-height: 1.4; }
 .settings-card input,
@@ -1408,7 +1387,7 @@
 }
 .settings-sidebar h4 { opacity: .72; }
 .settings-main { border-color: var(--pn-card-border); border-radius: var(--r-lg); box-shadow: var(--pn-card-shadow); }
-.settings-page-heading { position: relative; padding-bottom: 12px; }
+.settings-page-heading { position: relative; }
 .settings-page-heading::after {
   position: absolute;
   bottom: 0;
@@ -1503,7 +1482,6 @@
 .settings-main { background: var(--settings-surface, var(--ui-surface)); }
 .settings-main::before { display: none; }
 .settings-page-heading h2 { font-size: var(--fs-18); }
-.settings-page-heading p { font-size: var(--fs-12); }
 .settings-page h3 { font-size: var(--fs-12); color: var(--ui-muted); }
 .settings-card { border: 1px solid var(--ui-line); border-top: 1px solid var(--ui-line); }
 .settings-card-title { border-bottom: 1px solid var(--ui-line); }

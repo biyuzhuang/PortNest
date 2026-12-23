@@ -3,7 +3,6 @@ import { Icon } from "../Icon";
 import { getApiSettings } from "../../utils/apiSettings";
 import {
   API_BODY_TYPES,
-  API_REQUEST_DEFAULTS,
   defaultContentType,
   isRequestDefaultOverridden,
   requestDefaults,
@@ -65,8 +64,7 @@ export const ApiDefaultsDialog: Component<Props> = props => {
       >
         <header>
           <Icon name="settings" size={13} />
-          <strong>默认参数</strong>
-          <span class="api-defaults-sub">新建请求会带入以下配置</span>
+          <strong>新建请求默认参数</strong>
           <button class="api-defaults-close" aria-label="关闭" title="关闭" onClick={props.onClose}>
             <Icon name="close" size={12} />
           </button>
@@ -86,9 +84,6 @@ export const ApiDefaultsDialog: Component<Props> = props => {
               <span class="api-defaults-key">请求体类型</span>
               <span class="api-defaults-val">
                 <code>{bodyTypeLabel(defaults().bodyType)}</code>
-                <Show when={defaults().bodyType === "none"}>
-                  <span class="api-defaults-note">不发送请求体</span>
-                </Show>
               </span>
               <span class="api-defaults-tag" classList={{ "is-custom": source("bodyType").custom }}>{source("bodyType").label}</span>
             </div>
@@ -103,11 +98,9 @@ export const ApiDefaultsDialog: Component<Props> = props => {
               <span class="api-defaults-key">请求头</span>
               <span class="api-defaults-val">
                 <KvValues rows={defaults().headers} separator=": " />
-                <span class="api-defaults-note is-block">
-                  {defaultContentType(defaults().bodyType)
-                    ? `请求体类型为「${bodyTypeLabel(defaults().bodyType)}」，另自动追加 Content-Type: ${defaultContentType(defaults().bodyType)}`
-                    : "请求体为 JSON / 表单时，另自动追加对应 Content-Type"}
-                </span>
+                <Show when={!defaults().headers.some(row => row.enabled && row.key.trim().toLowerCase() === "content-type") && defaultContentType(defaults().bodyType)}>
+                  {type => <span class="api-defaults-note is-block">Content-Type: {type()}</span>}
+                </Show>
               </span>
               <span class="api-defaults-tag" classList={{ "is-custom": source("headers").custom }}>{source("headers").label}</span>
             </div>
@@ -126,7 +119,6 @@ export const ApiDefaultsDialog: Component<Props> = props => {
               <span class="api-defaults-key">鉴权</span>
               <span class="api-defaults-val">
                 <code>无</code>
-                <span class="api-defaults-note">需要时在请求页「鉴权」分区配置</span>
               </span>
               <span class="api-defaults-tag">系统默认</span>
             </div>
@@ -172,10 +164,6 @@ export const ApiDefaultsDialog: Component<Props> = props => {
         </div>
 
         <footer class="api-defaults-foot">
-          <span class="api-defaults-note-line">
-            <Icon name="info" size={12} />
-            默认值只在新建请求时带入，当前请求的改动不会回写。系统默认：{API_REQUEST_DEFAULTS.method}、请求体 {bodyTypeLabel(API_REQUEST_DEFAULTS.bodyType)}
-          </span>
           <button
             class="api-defaults-open"
             onClick={() => { void openSettingsWindow("api"); props.onClose(); }}

@@ -277,7 +277,7 @@ export const DataGrid: Component<Props> = props => {
       <Show when={!props.readOnly && props.primaryKey.length === 0}>
         <div class="db-grid-hint">
           <Icon name="alert" size={14} />
-          这张表没有主键，无法安全定位行，编辑已禁用。可用「导出选中」导出成 CSV 后在 SQL 里修改。
+          表无主键，已禁用编辑。
         </div>
       </Show>
 
@@ -285,7 +285,7 @@ export const DataGrid: Component<Props> = props => {
         <div class="db-grid-empty">
           <Icon name="table" size={18} />
           <p>{props.result.rows.length === 0 ? "没有匹配的数据" : "本页数据都已标记删除"}</p>
-          <small>{props.result.rows.length === 0 ? "清空筛选条件，或换一个关键词试试" : "点「放弃」可以撤销标记"}</small>
+          <Show when={props.result.rows.length > 0}><small>点击「放弃」撤销删除</small></Show>
         </div>
       </Show>
     </div>

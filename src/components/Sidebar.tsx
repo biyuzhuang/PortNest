@@ -942,7 +942,7 @@ export const Sidebar: Component<SidebarProps> = (props) => {
               {(node) => {
                 const folder = node.folder;
                 return (
-                <div class="folder-item">
+                <div class="folder-item" style={{ "margin-left": `${node.depth * 13}px` }}>
                   <div
                     class={`folder-header ${dragOverFolderId() === folder.id ? "drag-over" : ""} ${uiStore.selectedAssetFolderId() === folder.id ? "selected" : ""} ${draggingFolderId() === folder.id ? "dragging" : ""} ${folderDropClass(folder.id)}`}
                     data-folder-id={folder.id}
@@ -957,7 +957,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
                     onDragOver={(event) => handleFolderDragOver(event, folder.id)}
                     onDragLeave={(event) => handleDropZoneLeave(event, folder.id)}
                     onDrop={(event) => handleFolderDrop(event, folder)}
-                    style={{ "margin-left": `${node.depth * 13}px` }}
                   >
                     <span class="folder-icon">
                       <ColorIcon name={expandedFolders().has(folder.id) ? "folderOpen" : "folder"} size={15} />

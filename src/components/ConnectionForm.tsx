@@ -139,17 +139,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
     return next;
   });
   const fieldInvalid = (field: string, invalid: boolean) => touched().has(field) && invalid;
-  const protocolDescription = (id: string) => id === "local"
-    ? "本机终端"
-    : id === "api"
-      ? "HTTP / REST 请求"
-      : id === "mysql"
-        ? "关系型数据库"
-        : id === "postgresql"
-          ? "关系型数据库"
-          : id === "highgo"
-            ? "瀚高 PostgreSQL 兼容数据库"
-            : "远程终端与文件传输";
   // 后端协议列表没有接口：它是本地资产，复用同一个新建窗口的左侧导轨。
   const protocolOptions = () => {
     const list = props.protocols.filter(item => ["ssh", "local", "mysql", "postgresql", "highgo"].includes(item.id));
@@ -415,7 +404,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
               <ProtocolIcon kind={protocol()} size={24} />
             </span>
             <div>
-              <span class="connect-modal-kicker">{props.connection?.id ? "连接设置" : isApi() ? "创建新请求" : "创建新资产"}</span>
               <h2 id="connect-modal-title">{modalTitle()}</h2>
             </div>
           </div>
@@ -444,7 +432,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                     </span>
                     <span class="connect-protocol-card-copy">
                       <strong>{item.name}</strong>
-                      <small>{protocolDescription(item.id)}</small>
                     </span>
                     <span class="connect-protocol-check"><Icon name={protocol() === item.id ? "check" : "chevronRight"} size={13} /></span>
                   </button>
@@ -492,7 +479,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                           value={folderId()}
                           onChange={setFolderId}
                           ariaLabel="所属环境"
-                          options={[{ value: "", label: "根目录", description: "不放入任何文件夹" }, ...connectionStore.state.folders.map(folder => ({ value: folder.id, label: folder.name }))]}
+                          options={[{ value: "", label: "根目录" }, ...connectionStore.state.folders.map(folder => ({ value: folder.id, label: folder.name }))]}
                         />
                       </label>
                     }>
@@ -502,7 +489,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                           value={apiCollectionId() ?? ""}
                           onChange={value => setApiCollectionId(value || null)}
                           ariaLabel="保存到目录"
-                          options={[{ value: "", label: "根目录", description: "不放入任何目录" }, ...apiCollectionOptions()]}
+                          options={[{ value: "", label: "根目录" }, ...apiCollectionOptions()]}
                         />
                       </label>
                     </Show>
@@ -528,7 +515,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
 
                       <label class="ssh-field connect-field-full">
                         <span>备注</span>
-                        <textarea class="connect-remark-input" value={remark()} placeholder="记录这台主机的用途、负责人或其他说明" onInput={event => setRemark(event.currentTarget.value)} />
+                        <textarea class="connect-remark-input" value={remark()} placeholder="用途、负责人等" onInput={event => setRemark(event.currentTarget.value)} />
                       </label>
                     </Show>
 
@@ -558,7 +545,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                               onInput={event => setApiUrl(event.currentTarget.value)}
                               onBlur={() => markTouched("apiUrl")}
                             />
-                            <small>请填写请求地址；支持用 {"{{变量}}"} 引用当前环境的变量</small>
+                            <small>请填写请求地址</small>
                           </label>
                         </>
                       }>
@@ -571,7 +558,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                             spellcheck={false}
                             onInput={event => { setApiCurl(event.currentTarget.value); setApiCurlParsed(null); setApiCurlError(""); }}
                           />
-                          <small>从浏览器或终端复制 cURL 粘贴进来，保存时自动解析方法、地址、请求头与请求体</small>
                         </label>
                         <div class="connect-curl-actions connect-field-full">
                           <button type="button" class="connect-curl-parse" onClick={applyCurl}>解析并填入</button>
@@ -736,7 +722,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                   <button type="button" class="ssh-tunnel-add" onClick={addTunnelRule}><Icon name="plus" size={14} /> 添加规则</button>
                 </div>
                 <Show when={tunnelRules().length === 0}>
-                  <div class="ssh-tunnel-empty">尚未配置隧道。保存连接后也可从连接右键菜单启动。</div>
+                  <div class="ssh-tunnel-empty">暂无隧道</div>
                 </Show>
                 <Index each={tunnelRules()}>{(rule, index) => {
                   const publicBind = () => ["0.0.0.0", "::", "[::]"].includes(rule().bind_host);
@@ -794,9 +780,9 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                     value={proxyType() || ""}
                     ariaLabel="代理类型"
                     options={[
-                      { value: "", label: "不使用代理", description: "直接连接目标主机" },
-                      { value: "socks5", label: "SOCKS5", description: "通过 SOCKS5 代理连接" },
-                      { value: "http", label: "HTTP CONNECT", description: "通过 HTTP 隧道代理连接" },
+                      { value: "", label: "不使用代理" },
+                      { value: "socks5", label: "SOCKS5" },
+                      { value: "http", label: "HTTP CONNECT" },
                       { value: "ssh_jump", label: "SSH 跳板机", description: "通过已保存的 SSH 资产跳转" },
                     ]}
                     onChange={value => setProxyType(value as ConnectionConfig["proxy_type"] | "")}
@@ -814,7 +800,7 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                       onChange={setJumpConnectionId}
                     />
                   </label>
-                  <p class="ssh-proxy-note">先连接并校验跳板机，再通过 SSH direct-tcpip 通道连接目标；仅支持单级跳板。</p>
+                  <p class="ssh-proxy-note">仅支持单级跳板</p>
                 </Show>
                 <Show when={proxyType() === "socks5" || proxyType() === "http"}>
                   <label class="ssh-field"><span>代理主机</span><input value={proxyHost()} onInput={event => setProxyHost(event.currentTarget.value)} /></label>
@@ -847,14 +833,14 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                       value={sslMode()}
                       ariaLabel="SSL 模式"
                       options={[
-                        { value: "disabled", label: "禁用", description: "仅使用普通连接" },
+                        { value: "disabled", label: "禁用" },
                         // MySQL 驱动只能表达「要」或「不要」TLS，没有 prefer 语义，
                         // 因此只在 PostgreSQL 系协议下提供该项。
                         ...(isPostgresCompatibleProtocol(protocol())
                           ? [{ value: "prefer", label: "优先使用 SSL", description: "服务器支持时自动加密" }]
                           : []),
-                        { value: "required", label: "要求 SSL（校验证书和主机名）", description: "严格校验证书与主机名" },
-                        { value: "skip_verify", label: "要求 SSL（跳过证书校验）", description: "加密连接但不校验证书" },
+                        { value: "required", label: "要求 SSL（校验证书和主机名）" },
+                        { value: "skip_verify", label: "要求 SSL（跳过证书校验）" },
                       ]}
                       onChange={setSslMode}
                     />
@@ -886,9 +872,6 @@ export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
                     <span>{testResult()!.replace(/^(success|error):/, "")}</span>
                   </div>
                 </Show>
-              </Show>
-              <Show when={isApi()}>
-                <div class="connect-status-pill success"><Icon name="info" size={13} /><span>请求保存在本机，不经过云端</span></div>
               </Show>
               <Show when={saveError()}>
                 <div class="connect-status-pill error"><Icon name="info" size={13} /><span>保存失败：{saveError()}</span></div>

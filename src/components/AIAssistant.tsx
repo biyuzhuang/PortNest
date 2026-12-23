@@ -627,7 +627,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
       setError("当前没有可写回的 SQL 编辑器，请先打开数据库查询标签。");
       return;
     }
-    setNotice("SQL 已写入编辑器草稿，可在编辑器中继续修改或执行。");
+    setNotice("已写入 SQL 草稿");
     window.setTimeout(() => setNotice(""), 2200);
   };
   const scrollToBottom = () => requestAnimationFrame(() => messagesEnd?.scrollIntoView({ behavior: "smooth" }));
@@ -1010,8 +1010,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
           <Show when={!configLoading() && !configured()}>
             <div class="ai-setup-card">
               <span class="ai-setup-icon"><Icon name="sparkles" size={24} /></span>
-              <h3>先接入一个 AI 模型</h3>
-              <p>PortNest 支持 OpenAI Chat Completions、Anthropic Messages 和 Ollama 兼容接口，API Key 会加密保存在本机。</p>
+              <h3>尚未配置模型</h3>
               <button onClick={() => void openSettingsWindow("aiModels")}><Icon name="settings" size={14} />打开模型配置</button>
             </div>
           </Show>
@@ -1019,7 +1018,6 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
             <div class="ai-empty-state">
               <span class="ai-empty-mark"><Icon name={modeInfo().icon} size={25} /></span>
               <h3>{modeInfo().label}</h3>
-              <p>{modeInfo().description}。你可以直接描述问题，AI 会结合{props.connection ? "当前连接上下文" : "你的描述"}给出建议。</p>
               <div class="ai-suggestion-grid">
                 <For each={SUGGESTIONS[mode()]}>{suggestion => <button onClick={() => void send(suggestion)}>{suggestion}<Icon name="chevronRight" size={13} /></button>}</For>
               </div>
@@ -1107,7 +1105,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
           <div class="ai-composer-shell">
             <textarea
               value={input()}
-              placeholder="向 PortNest AI 任意提问，@ 引用资产或终端标签，可直接粘贴图片"
+              placeholder="输入问题，@ 引用资产或终端，可粘贴图片"
               onInput={event => setInput(event.currentTarget.value)}
               onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void send(); } }}
             />
@@ -1148,7 +1146,7 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
           <Show when={permissionsOpen()}>
             <div class="ai-permissions-popover">
               <header>
-                <span><strong>静默权限</strong><small>控制 AI 工具调用的自动执行范围</small></span>
+                <span><strong>静默权限</strong></span>
                 <button title="关闭" aria-label="关闭" onClick={() => setPermissionsOpen(false)}><Icon name="close" size={12} /></button>
               </header>
               <div class="ai-permission-rows">
@@ -1166,14 +1164,13 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
                   </div>
                 )}</For>
               </div>
-              <footer>权限设置保存在本机，仅对 AI 工具调用生效。</footer>
             </div>
           </Show>
 
           <Show when={presetsOpen()}>
             <div class="ai-preset-popover">
               <header>
-                <span><strong>提示词预设</strong><small>为当前对话附加系统提示词</small></span>
+                <span><strong>提示词预设</strong></span>
                 <button title="关闭" aria-label="关闭" onClick={() => setPresetsOpen(false)}><Icon name="close" size={12} /></button>
               </header>
               <Show when={presetDraft()} fallback={
@@ -1219,13 +1216,13 @@ export const AIAssistant: Component<AIAssistantProps> = (props) => {
           <Show when={modelInfoOpen()}>
             <div class="ai-model-popover agent-model-popover">
               <header>
-                <span><strong>模型与上下文</strong><small>切换当前 Agent 使用的模型</small></span>
+                <span><strong>模型与上下文</strong></span>
                 <button title="关闭" aria-label="关闭" onClick={() => setModelInfoOpen(false)}><Icon name="close" size={12} /></button>
               </header>
               <Show when={modelOptions().length > 0} fallback={
                 <div class="ai-model-empty">
                   <span>--</span>
-                  <p>暂无可用模型，请先到设置中添加并启用模型</p>
+                  <p>暂无可用模型</p>
                   <button onClick={() => void openSettingsWindow("aiModels")}><Icon name="plus" size={12} />添加模型</button>
                 </div>
               }>

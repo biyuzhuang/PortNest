@@ -63,10 +63,10 @@ export const ExplainPanel: Component<Props> = props => {
       </div>
 
       <Show when={!props.loading} fallback={<div class="db-grid-empty"><p>正在生成执行计划…</p></div>}>
-        <Show when={props.explain} fallback={<div class="db-grid-empty"><p>还没有执行计划</p><small>点工具栏的「执行计划」查看优化器怎么跑这条 SQL</small></div>}>
+        <Show when={props.explain} fallback={<div class="db-grid-empty"><p>暂无执行计划</p></div>}>
           <Show when={!props.explain!.message} fallback={<p class="db-plan-message">{props.explain!.message}</p>}>
             <Show when={format() === "visual"}>
-              <Show when={nodes().length > 0} fallback={<div class="db-grid-empty"><p>这份执行计划没有可可视化的节点</p><small>切到「文本」或「JSON」查看原始输出</small></div>}>
+              <Show when={nodes().length > 0} fallback={<div class="db-grid-empty"><p>无可视化节点</p><small>切到「文本」或「JSON」查看原始输出</small></div>}>
                 <div class="db-plan-list">
                   <For each={nodes()}>{node => (
                     <div class={`db-plan-node ${node.warning ? "is-warning" : ""}`}>

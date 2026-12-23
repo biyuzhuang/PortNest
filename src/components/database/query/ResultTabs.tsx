@@ -116,7 +116,7 @@ export const ResultTabs: Component<Props> = props => {
           </div>
         </Show>
         <Show when={props.active === "result"}>
-          <Show when={result()} fallback={<div class="db-grid-empty"><Icon name="query" size={18} /><p>{props.running ? "正在执行…" : "还没有结果"}</p><small>{props.running ? "查询返回后会显示在这里" : "按 F9 或点「运行」执行当前 SQL"}</small></div>}>
+          <Show when={result()} fallback={<div class="db-grid-empty"><Icon name="query" size={18} /><p>{props.running ? "正在执行…" : "暂无结果"}</p><Show when={!props.running}><small>F9 执行查询</small></Show></div>}>
             {(current) => (<>
               <div class="db-grid-wrap">
                 <table class="db-grid is-data">
@@ -150,7 +150,7 @@ export const ResultTabs: Component<Props> = props => {
         </Show>
 
         <Show when={props.active === "messages"}>
-          <Show when={props.messages.length > 0} fallback={<div class="db-grid-empty"><p>没有消息</p><small>执行后会记录成功、警告与错误</small></div>}>
+          <Show when={props.messages.length > 0} fallback={<div class="db-grid-empty"><p>暂无消息</p></div>}>
             <ul class="db-messages">
               <For each={props.messages}>{message => (
                 <li class={message.startsWith("错误") ? "is-error" : (message.startsWith("警告") || message.startsWith("已回滚")) ? "is-warn" : "is-ok"}>
@@ -163,7 +163,7 @@ export const ResultTabs: Component<Props> = props => {
         </Show>
 
         <Show when={props.active === "profile"}>
-          <Show when={props.stats} fallback={<div class="db-grid-empty"><p>还没有执行统计</p><small>执行一次查询后这里会显示耗时与行数</small></div>}>
+          <Show when={props.stats} fallback={<div class="db-grid-empty"><p>暂无执行统计</p></div>}>
             <div class="db-profile">
               <div class="db-profile-card"><small>总耗时</small><strong>{props.stats!.elapsedMs} <em>ms</em></strong></div>
               <div class="db-profile-card"><small>返回行数</small><strong>{props.stats!.rows}</strong></div>

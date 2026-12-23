@@ -879,7 +879,6 @@
   border-top: 1px solid var(--line);
   background: var(--surface-base);
 }
-.api-modal-foot .api-foot-hint { margin-right: auto; color: var(--text-3); font-size: 11px; }
 .api-btn {
   height: 30px;
   padding: 0 12px;
@@ -921,7 +920,6 @@
   align-items: center;
   gap: 8px 12px;
 }
-.api-settings-page .settings-page-heading p { flex: 1 1 320px; }
 .api-settings-scope {
   display: inline-flex;
   height: 22px;
@@ -999,7 +997,7 @@
   margin-top: 4px;
 }
 .api-env-actions .settings-appearance-note { flex: 1 1 auto; margin: 0; }
-.api-env-buttons { display: flex; flex: none; gap: 6px; }
+.api-env-buttons { margin-left: auto; display: flex; flex: none; gap: 6px; }
 .settings-inline-button.primary {
   border-color: var(--accent);
   background: var(--accent);
@@ -1195,6 +1193,7 @@
   font-size: 10.5px;
 }
 .api-code-copy {
+  margin-left: auto;
   display: inline-flex;
   height: 28px;
   flex: none;
@@ -1321,17 +1320,6 @@
   color: var(--text-2);
 }
 .api-defaults-dialog > header strong { flex: none; color: var(--text-1); font-size: 12.5px; font-weight: 650; }
-.api-defaults-sub {
-  min-width: 0;
-  flex: 1 1 auto;
-  overflow: hidden;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
-  color: var(--text-3);
-  font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 .api-defaults-scroll { min-height: 210px; flex: 1 1 auto; overflow: auto; padding: 4px 12px 12px; }
 .api-defaults-group { margin-top: 8px; }
 .api-defaults-group h4 {
@@ -1405,17 +1393,8 @@
   padding: 8px 12px 12px;
   border-top: 1px solid var(--line);
 }
-.api-defaults-note-line {
-  display: inline-flex;
-  min-width: 0;
-  flex: 1 1 auto;
-  align-items: center;
-  gap: 6px;
-  color: var(--text-3);
-  font-size: 11px;
-  line-height: 1.5;
-}
 .api-defaults-open {
+  margin-left: auto;
   display: inline-flex;
   height: 28px;
   flex: none;
@@ -1431,6 +1410,7 @@
 }
 .api-defaults-open:hover { color: var(--text-1); border-color: var(--line-strong); }
 .api-defaults-close {
+  margin-left: auto;
   display: grid;
   width: 24px;
   height: 24px;

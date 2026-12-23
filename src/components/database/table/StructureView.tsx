@@ -76,7 +76,7 @@ export const StructureView: Component<Props> = props => (
         </tbody>
       </table>
       <Show when={props.indexes.length === 0}>
-        <div class="db-grid-empty"><p>这张表没有索引</p><small>在「设计表 → 索引」里添加</small></div>
+        <div class="db-grid-empty"><p>暂无索引</p></div>
       </Show>
     </div>
 

@@ -159,8 +159,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
           <div class="session-transfer-heading">
             <span class="session-transfer-hero-icon"><Icon name="transfer" size={21} /></span>
             <div>
-              <h2 id="session-transfer-title">会话迁移中心</h2>
-              <p>在 PortNest 与其他 SSH 客户端之间安全迁移连接与文件夹。</p>
+              <h2 id="session-transfer-title">会话导入与导出</h2>
             </div>
           </div>
           <button type="button" onClick={props.onClose} aria-label="关闭"><Icon name="close" size={14} /></button>
@@ -175,7 +174,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
             onClick={() => switchTab("export")}
           >
             <span class="session-transfer-tab-icon"><Icon name="export" size={15} /></span>
-            <span><b>导出会话</b><small>生成 JSON 备份</small></span>
+            <span><b>导出会话</b></span>
           </button>
           <button
             type="button"
@@ -185,7 +184,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
             onClick={() => switchTab("import")}
           >
             <span class="session-transfer-tab-icon"><Icon name="import" size={15} /></span>
-            <span><b>导入会话</b><small>恢复备份或迁移 Xshell</small></span>
+            <span><b>导入会话</b></span>
           </button>
         </div>
 
@@ -195,8 +194,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
               <div class="session-export-hero">
                 <div class="session-export-hero-copy">
                   <span class="session-export-kicker"><Icon name="file" size={13} /> PortNest JSON</span>
-                  <h3>导出完整会话备份</h3>
-                  <p>将连接、文件夹和凭据打包为一个可再次导入的 JSON 文件。</p>
+                  <h3>导出会话备份</h3>
                 </div>
                 <span class="session-export-art"><Icon name="export" size={28} /></span>
               </div>
@@ -206,7 +204,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
                   <span class="session-transfer-check-icon"><Icon name="lock" size={16} /></span>
                   <span class="session-transfer-check-copy">
                     <b>包含会话密码和私钥密码</b>
-                    <small>导出的 JSON 会包含明文密码，仅用于可信设备之间迁移。</small>
+                    <small>密码将以明文写入 JSON。</small>
                   </span>
                   <input type="checkbox" checked={includePasswords()} onChange={event => setIncludePasswords(event.currentTarget.checked)} />
                   <span class="session-transfer-switch" aria-hidden="true" />
@@ -215,7 +213,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
                   <span class="session-transfer-check-icon"><Icon name="key" size={16} /></span>
                   <span class="session-transfer-check-copy">
                     <b>包含私钥</b>
-                    <small>私钥内容会写入 JSON 文件，请妥善保管导出文件。</small>
+                    <small>私钥内容将写入 JSON。</small>
                   </span>
                   <input type="checkbox" checked={includePrivateKeys()} onChange={event => setIncludePrivateKeys(event.currentTarget.checked)} />
                   <span class="session-transfer-switch" aria-hidden="true" />
@@ -223,7 +221,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
               </div>
 
               <div class="session-transfer-export-footer">
-                <p><Icon name="info" size={13} /> 默认不包含敏感信息，建议只在可信设备间迁移时开启。</p>
+                <p><Icon name="info" size={13} /> 仅向可信设备导出密码或私钥。</p>
                 <button type="button" class="session-transfer-primary" disabled={exporting()} onClick={() => void exportJson()}>
                   <Icon name="export" size={15} />
                   {exporting() ? "正在导出…" : "选择位置并导出"}
@@ -237,9 +235,7 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
               <div class="session-import-panel-heading">
                 <div>
                   <h3>选择会话来源</h3>
-                  <p>当前支持 PortNest 官方备份和 Xshell 会话目录。</p>
                 </div>
-                <span class="session-import-source-count">2 个来源</span>
               </div>
 
               <div class="session-import-grid">
@@ -248,7 +244,6 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
                     <span class="session-import-badge"><Icon name="file" size={19} /></span>
                     <div>
                       <h4>PortNest JSON <span class="session-import-chip official">官方备份</span></h4>
-                      <p>恢复由 PortNest 导出的会话备份，保留文件夹层级和连接配置。</p>
                     </div>
                   </div>
                   <div class="session-import-points">
@@ -267,11 +262,10 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
                     <span class="session-import-badge"><Icon name="terminal" size={19} /></span>
                     <div>
                       <h4>Xshell <span class="session-import-chip third-party">第三方</span></h4>
-                      <p>选择 Xshell 的 Sessions 目录，保留文件夹层级并导入 SSH 连接。</p>
                     </div>
                   </div>
                   <div class="session-import-points">
-                    <span><Icon name="check" size={12} /> 自动识别目录</span>
+                    <span><Icon name="check" size={12} /> Sessions 目录</span>
                     <span><Icon name="check" size={12} /> 保留文件夹层级</span>
                   </div>
                   <Show when={xshellDir()}>
@@ -310,10 +304,6 @@ export const SessionImportExport: Component<{ onClose: () => void }> = (props) =
           </Show>
         </div>
 
-        <footer class="session-transfer-footnote">
-          <span><Icon name="lock" size={12} /> 会话数据仅在本机处理，不会上传服务器</span>
-          <span>PortNest JSON · Xshell 7</span>
-        </footer>
       </div>
     </div>
   );

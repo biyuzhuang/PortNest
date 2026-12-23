@@ -641,7 +641,7 @@ const App: Component = () => {
         sessionStore.update(sessionId, { status: "error", error: String(e), viewMode: "database" });
       }
     } else {
-      feedback.info("当前版本专注于 SSH / SFTP，其他连接能力将在后续版本开放。");
+      feedback.info("暂不支持此连接类型");
     }
   };
 
@@ -1849,9 +1849,7 @@ const App: Component = () => {
             <header class="folder-create-header">
               <span class="folder-create-icon"><ColorIcon name="folder" size={26} /></span>
               <div class="folder-create-heading">
-                <span>{newFolderParentId() ? "子文件夹" : "资产组织"}</span>
                 <h3 id="folder-create-title">{newFolderParentId() ? "新建子文件夹" : "新建文件夹"}</h3>
-                <p>用一个清晰的名称整理连接资产。</p>
               </div>
               <button type="button" class="folder-create-close" onClick={() => setShowNewFolderDialog(false)} aria-label="关闭">
                 <Icon name="close" size={16} />
@@ -1900,7 +1898,7 @@ const App: Component = () => {
                   </Show>
                 </div>
                 <div class="folder-name-meta">
-                  <span class="folder-name-message">{newFolderTouched() && folderNameError() ? folderNameError() : "名称只用于资产列表展示，不会影响已有连接。"}</span>
+                  <span class="folder-name-message">{newFolderTouched() && folderNameError()}</span>
                   <span class="folder-name-count">{newFolderName().length}/64</span>
                 </div>
               </label>
@@ -1920,12 +1918,8 @@ const App: Component = () => {
         <div class="modal-overlay" role="presentation" onClick={() => setShowAbout(false)}>
           <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="about-dialog-title" onClick={(e) => e.stopPropagation()} style={{ "max-width": "360px" }} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowAbout(false); } }}>
             <h2 id="about-dialog-title">PortNest</h2>
-            <p style={{ color: "var(--text-secondary)", "margin-bottom": "12px" }}>安全、专注的 SSH / SFTP 工作区</p>
             <p style={{ color: "var(--text-muted)", "font-size": "13px", "margin-bottom": "8px" }}>
-              版本 {appVersion()} · 基于 Tauri 2.0 + SolidJS
-            </p>
-            <p style={{ color: "var(--text-muted)", "font-size": "13px" }}>
-              支持 SSH、SFTP、本地终端与 MySQL / PostgreSQL / 瀚高数据库管理
+              版本 {appVersion()}
             </p>
             <div class="form-actions" style={{ "margin-top": "20px" }}>
               <button class="btn-save" onClick={() => setShowAbout(false)}>关闭</button>
@@ -1935,9 +1929,8 @@ const App: Component = () => {
       </Show>
       <Show when={showCloseConfirm()}>
         <div class="modal-overlay close-confirm-overlay" role="presentation" onClick={() => setShowCloseConfirm(false)}>
-          <div class="close-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-confirm-title" aria-describedby="close-confirm-description" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowCloseConfirm(false); } }}>
+          <div class="close-confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="close-confirm-title" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); setShowCloseConfirm(false); } }}>
             <h3 id="close-confirm-title" class="close-confirm-title">关闭窗口</h3>
-            <div id="close-confirm-description" class="close-confirm-body">请选择关闭/折叠</div>
             <div class="close-confirm-footer">
               <label class="close-confirm-remember">
                 <input type="checkbox" checked={saveCloseChoice()} onChange={event => setSaveCloseChoice(event.currentTarget.checked)} />
@@ -1945,8 +1938,8 @@ const App: Component = () => {
               </label>
               <div class="close-confirm-actions">
                 <button type="button" class="close-confirm-action close-confirm-cancel" onClick={() => setShowCloseConfirm(false)}>取消</button>
-                <button type="button" class="close-confirm-action close-confirm-exit" onClick={() => void confirmWindowClose()}>关闭</button>
-                <button type="button" class="close-confirm-action close-confirm-fold" title="折叠到系统托盘" onClick={() => void foldWindow()}>折叠</button>
+                <button type="button" class="close-confirm-action close-confirm-exit" onClick={() => void confirmWindowClose()}>退出应用</button>
+                <button type="button" class="close-confirm-action close-confirm-fold" onClick={() => void foldWindow()}>折叠到托盘</button>
               </div>
             </div>
           </div>
@@ -1976,7 +1969,7 @@ const App: Component = () => {
                 <div class="quick-switcher-empty">
                   <Icon name="search" size={18} />
                   <p>没有匹配的连接</p>
-                  <small>换个关键词，或按 Ctrl+N 新建终端连接</small>
+                  <small>Ctrl+N 新建终端连接</small>
                 </div>
               </Show>
             </div>

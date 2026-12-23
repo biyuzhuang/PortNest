@@ -985,7 +985,6 @@ export const DatabaseWorkspace: Component<Props> = props => {
               <div class="db-empty">
                 <span class="db-empty-icon"><Icon name="database" size={24} /></span>
                 <h3>选择数据库、表或新建查询</h3>
-                <p>对象会在这里以可关闭的标签打开；双击对象树里的表直接进入数据页。</p>
                 <button class="db-btn is-primary" onClick={() => newQuery()}><Icon name="query" size={14} />新建 SQL 查询</button>
               </div>
             </Show>

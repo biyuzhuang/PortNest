@@ -170,14 +170,14 @@ export const CommandTemplatesSettings: Component = () => {
   };
 
   return <div class="settings-page">
-    <div class="settings-page-heading"><h2>命令模板</h2><p>管理命令广播撰写窗格共用的命令模板列表，修改即时同步。</p></div>
+    <div class="settings-page-heading"><h2>命令模板</h2></div>
     <h3>模板列表</h3>
     <div class="settings-grid settings-grid-single"><div class="settings-card templates-card">
       <div class="templates-toolbar">
         <input class="templates-search" placeholder="搜索模板名称或命令" value={templateQuery()} onInput={event => setTemplateQuery(event.currentTarget.value)} />
         <button class="settings-inline-button" onClick={createTemplate}>＋ 新增模板</button>
       </div>
-      <Show when={!filtered().length}><p class="templates-empty">暂无模板，点击“新增模板”创建第一条命令。</p></Show>
+      <Show when={!filtered().length}><p class="templates-empty">暂无模板</p></Show>
       <div class="templates-list">
         <For each={filtered()}>{item => (
           <div class={`templates-row ${editingId() === item.id ? "editing" : ""}`}>
@@ -215,21 +215,14 @@ type PlaceholderSectionSpec = {
 
 const PlaceholderSettingsPage: Component<{
   title: string;
-  description: string;
   sections: PlaceholderSectionSpec[];
-  note?: string;
   readOnly?: boolean;
 }> = (props) => (
   <div class="settings-page">
     <div class="settings-page-heading">
       <h2>{props.title}</h2>
-      <p>{props.description}</p>
     </div>
-    <div class="settings-unavailable-note">
-      <Icon name="info" size={13} />
-      <span>{props.note || "以下设置项已预留界面，但当前版本暂不可用。"}</span>
-      <Show when={!props.readOnly}><UnavailableBadge /></Show>
-    </div>
+    <Show when={!props.readOnly}><UnavailableBadge /></Show>
     <For each={props.sections}>{section => (
       <>
         <h3>{section.title}</h3>
@@ -324,9 +317,6 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
     setFileColumns(next);
     writeFileViewColumns(next);
   };
-  const fileColumnsSummary = createMemo(() =>
-    FILE_COLUMN_OPTIONS.filter(option => fileColumns()[option.key]).map(option => option.label).join("、"),
-  );
   // SFTP 设置：与文件管理器共用同一份 localStorage（utils/sftpSettings.ts）
   const [sftp, setSftp] = createSignal<SftpSettings>(getSftpSettings());
   const updateSftp = (patch: Partial<SftpSettings>) => setSftp(setSftpSettings(patch));
@@ -865,22 +855,22 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
         <main data-module={PAGE_MODULE[page()]} class={`settings-main ${page() === "aiModels" ? "ai-settings-main" : ""}`}>
           <Show when={page() === "appearance"}>
             <div class="settings-page">
-              <div class="settings-page-heading"><h2>外观</h2><p>控制应用主题与终端配色方案。</p></div>
+              <div class="settings-page-heading"><h2>外观</h2></div>
               <div class="settings-appearance-top">
                 <section class="settings-appearance-block">
                   <h3>主题</h3>
                   <div class="settings-card">
-                    <label><span><b>主题风格</b><small>切换整套界面配色与表面质感</small></span>
+                    <label><span><b>主题风格</b></span>
                       <select value={themeSkin()} onChange={event => setThemeSkin(event.currentTarget.value as ThemeSkin)}>
                         <For each={themeSkins}>{skin => <option value={skin.id}>{skin.name}</option>}</For>
                       </select>
                     </label>
-                    <label><span><b>主题模式</b><small>控制应用窗口、菜单和面板的明暗外观</small></span>
+                    <label><span><b>主题模式</b></span>
                       <select value={themeMode()} onChange={event => { setThemeMode(event.currentTarget.value as ThemeMode); setCurrentTerminalTheme(getTerminalTheme()); }}>
                         <option value="system">跟随系统</option><option value="light">明亮</option><option value="dark">暗黑</option>
                       </select>
                     </label>
-                    <label><span><b>终端配色</b><small>选择当前终端的主题配色</small></span>
+                    <label><span><b>终端配色</b></span>
                       <select value={currentTerminalTheme()} onChange={event => chooseTerminalTheme(event.currentTarget.value)}>
                         <For each={Object.entries(terminalThemes)}>{([key, value]) => <option value={key}>{value.name}</option>}</For>
                       </select>
@@ -891,15 +881,14 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                 <section class="settings-appearance-block">
                   <h3>整体缩放</h3>
                   <div class="settings-card">
-                    <label><span><b>整体缩放</b><small>文字、图标、终端和数据库一起缩放，范围 {ZOOM_MIN}%–{ZOOM_MAX}%</small></span>
+                    <label><span><b>缩放比例</b><small>{ZOOM_MIN}%–{ZOOM_MAX}%</small></span>
                       <select value={zoom()} onChange={event => setUiZoom(Number(event.currentTarget.value))}>
                         <For each={zoomLevels}>{level => <option value={level}>{level}%</option>}</For>
                       </select>
                     </label>
-                    <label><span><b>缩放快捷键</b><small>按住 Ctrl 滚动鼠标滚轮，每档 {ZOOM_STEP}%</small></span>
+                    <label><span><b>缩放快捷键</b><small>Ctrl + 滚轮，每档 {ZOOM_STEP}%</small></span>
                       <button class="settings-inline-button" onClick={() => resetUiZoom()}>恢复 {100}%</button>
                     </label>
-                    <p class="settings-appearance-note">当前 {zoom()}%，界面、终端与数据库同步缩放；100% 为推荐的默认观感（相当于旧版的 110%）。</p>
                   </div>
                 </section>
               </div>
@@ -921,7 +910,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
           <Show when={page() === "terminal"}>
             <div class="settings-page terminal-page-replica">
-              <div class="settings-page-heading"><h2>终端</h2><p>调整终端显示、预览和文件列表布局。</p></div>
+              <div class="settings-page-heading"><h2>终端</h2></div>
 
               <section class="settings-terminal-preview-shell">
                 <div class={`terminal-settings-preview settings-terminal-preview terminal-background-${previewBackgroundStyle()}${terminalSettings().stripedBackground ? " terminal-striped" : ""}${terminalSettings().highlightEnhancement ? " terminal-highlight-enhanced" : ""}`} style={{
@@ -993,9 +982,9 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                   <label><span><b>终端间距</b></span><input type="number" min="-2" max="8" value={terminalSettings().letterSpacing} onInput={event => updateSetting("letterSpacing", Number(event.currentTarget.value))} /></label>
                 </div>
                 <div class="settings-card">
-                  <label><span><b>终端高亮增强</b><small>高亮命令与路径，不改变终端配色</small></span><Toggle checked={terminalSettings().highlightEnhancement} onChange={value => updateSetting("highlightEnhancement", value)} /></label>
-                  <label><span><b>条纹背景</b><small>使用浅色水平条纹区分输出行</small></span><Toggle checked={terminalSettings().stripedBackground} onChange={value => updateSetting("stripedBackground", value)} /></label>
-                  <label class="settings-row-unavailable"><span><b>WebGL 渲染</b><small>使用 GPU 提升终端渲染性能</small></span><DisabledToggle /></label>
+                  <label><span><b>高亮命令与路径</b></span><Toggle checked={terminalSettings().highlightEnhancement} onChange={value => updateSetting("highlightEnhancement", value)} /></label>
+                  <label><span><b>条纹背景</b></span><Toggle checked={terminalSettings().stripedBackground} onChange={value => updateSetting("stripedBackground", value)} /></label>
+                  <label class="settings-row-unavailable"><span><b>WebGL 渲染</b></span><DisabledToggle /></label>
                   <label><span><b>最大缓存行数</b></span><input type="number" min="100" max="100000" value={terminalSettings().scrollback} onChange={event => updateSetting("scrollback", Number(event.currentTarget.value))} /></label>
                 </div>
               </div>
@@ -1020,7 +1009,6 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                   </Show>
                   <label><span><b>深色遮罩</b><em>{Math.round(background().imageOverlay * 100)}%</em></span><input type="range" min="0" max="0.8" step="0.05" value={background().imageOverlay} onInput={event => updateBackground({ imageOverlay: Number(event.currentTarget.value) })} /></label>
                   <label><span><b>模糊度</b><em>{background().imageBlur}px</em></span><input type="range" min="0" max="16" step="1" value={background().imageBlur} onInput={event => updateBackground({ imageBlur: Number(event.currentTarget.value) })} /></label>
-                    <p class="settings-note">更多图片背景配置暂不可用。</p>
                 </div>
               </div>
             </div>
@@ -1028,13 +1016,13 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
           <Show when={page() === "general"}>
             <div class="settings-page">
-              <div class="settings-page-heading"><h2>基础</h2><p>控制应用基础行为、标签和内置编辑器。</p></div>
+              <div class="settings-page-heading"><h2>基础</h2></div>
               <h3>基本</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <label><span><b>中键关闭标签</b><small>使用鼠标中键快速关闭标签页</small></span><Toggle checked={tabSettings().middleClickCloseTab} onChange={value => setTabSettings({ middleClickCloseTab: value })} /></label>
-                  <label class="settings-row-unavailable"><span><b>界面动画</b><small>启用窗口和菜单过渡效果</small></span><DisabledToggle /></label>
-                  <label><span><b>关闭主窗口时</b><small>标题栏关闭按钮的行为</small></span><select value={uiStore.windowCloseAction()} onChange={event => uiStore.setWindowCloseAction(event.currentTarget.value as WindowCloseAction)}><option value="ask">每次询问</option><option value="close">退出应用</option><option value="fold">折叠到托盘</option></select></label>
+                  <label><span><b>中键关闭标签</b></span><Toggle checked={tabSettings().middleClickCloseTab} onChange={value => setTabSettings({ middleClickCloseTab: value })} /></label>
+                  <label class="settings-row-unavailable"><span><b>界面动画</b></span><DisabledToggle /></label>
+                  <label><span><b>关闭主窗口时</b></span><select value={uiStore.windowCloseAction()} onChange={event => uiStore.setWindowCloseAction(event.currentTarget.value as WindowCloseAction)}><option value="ask">每次询问</option><option value="close">退出应用</option><option value="fold">折叠到托盘</option></select></label>
                 </div>
                 <div class="settings-card">
                   <label class="settings-row-unavailable"><span><b>语言</b></span><DisabledSelect value="简体中文" /></label>
@@ -1057,13 +1045,13 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3>标签</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <label><span><b>关闭前确认</b><small>关闭 SSH / 终端标签时弹出确认</small></span><Toggle checked={terminalSettings().confirmBeforeClose} onChange={value => updateSetting("confirmBeforeClose", value)} /></label>
-                  <label><span><b>标签闪烁提醒</b><small>非当前标签有新活动时闪烁</small></span><Toggle checked={tabSettings().tabActivityFlash} onChange={value => setTabSettings({ tabActivityFlash: value })} /></label>
+                  <label><span><b>关闭会话前确认</b></span><Toggle checked={terminalSettings().confirmBeforeClose} onChange={value => updateSetting("confirmBeforeClose", value)} /></label>
+                  <label><span><b>后台标签有新输出时闪烁</b></span><Toggle checked={tabSettings().tabActivityFlash} onChange={value => setTabSettings({ tabActivityFlash: value })} /></label>
                 </div>
                 <div class="settings-card">
-                  <label><span><b>多行标签</b><small>标签过多时多行显示</small></span><Toggle checked={tabSettings().multiRowTabs} onChange={value => setTabSettings({ multiRowTabs: value })} /></label>
-                  <label><span><b>自动缩短标签</b><small>空间不足时优先缩小标签</small></span><Toggle checked={tabSettings().autoShrinkTabs} onChange={value => setTabSettings({ autoShrinkTabs: value })} /></label>
-                  <label><span><b>恢复上次标签</b><small>启动时恢复上次打开的标签</small></span><Toggle checked={tabSettings().restoreTabsOnStartup} onChange={value => setTabSettings({ restoreTabsOnStartup: value })} /></label>
+                  <label><span><b>多行标签</b></span><Toggle checked={tabSettings().multiRowTabs} onChange={value => setTabSettings({ multiRowTabs: value })} /></label>
+                  <label><span><b>自动缩短标签</b></span><Toggle checked={tabSettings().autoShrinkTabs} onChange={value => setTabSettings({ autoShrinkTabs: value })} /></label>
+                  <label><span><b>启动时恢复标签（离线）</b></span><Toggle checked={tabSettings().restoreTabsOnStartup} onChange={value => setTabSettings({ restoreTabsOnStartup: value })} /></label>
                 </div>
               </div>
               <h3>编辑器</h3>
@@ -1081,18 +1069,18 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
           </Show>
           <Show when={page() === "database"}>
             <div class="settings-page">
-              <div class="settings-page-heading"><h2>数据库</h2><p>数据库工作区的连接、对象树、数据表与查询行为。改动后已打开的表会立即刷新。</p></div>
+              <div class="settings-page-heading"><h2>数据库</h2></div>
 
               {/* ① 整个数据库模块通用：连接行为、标签、缓存 */}
               <h3 class="settings-section-title">通用</h3>
               <div class="settings-grid settings-grid-single">
                 <div class="settings-card">
-                  <label><span><b>表格字体</b><small>数据网格与查询结果共用</small></span>
+                  <label><span><b>表格字体</b></span>
                     <select value={databaseSettings().tableFont} onChange={event => setDatabaseSettings({ tableFont: event.currentTarget.value })}>
                       <For each={databaseTableFonts}>{font => <option value={font.value}>{font.label}</option>}</For>
                     </select>
                   </label>
-                  <label><span><b>打开连接时自动展开</b><small>关闭后连接建好仍保持所有库折叠</small></span>
+                  <label><span><b>打开连接时自动展开</b></span>
                     <Toggle checked={databaseSettings().autoExpandOnConnect} onChange={value => setDatabaseSettings({ autoExpandOnConnect: value })} />
                   </label>
                   <label><span><b>数据库标签显示信息</b></span>
@@ -1102,7 +1090,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       <option value="table">仅显示表名</option>
                     </select>
                   </label>
-                  <label><span><b>表缓存</b><small>表列表多久重新读一次</small></span>
+                  <label><span><b>表列表缓存</b></span>
                     <select value={databaseSettings().tableCache} onChange={event => setDatabaseSettings({ tableCache: event.currentTarget.value as TableCacheMode })}>
                       <option value="on-connect">连接时拉取一次（临时缓存）</option>
                       <option value="on-expand">展开时刷新表列表</option>
@@ -1116,13 +1104,13 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3 class="settings-section-title">对象树与列表</h3>
               <div class="settings-grid settings-grid-single">
                 <div class="settings-card">
-                  <label><span><b>显示表注释</b><small>在树里的表节点后显示注释</small></span>
+                  <label><span><b>显示表注释</b></span>
                     <Toggle checked={databaseSettings().showTableComment} onChange={value => setDatabaseSettings({ showTableComment: value })} />
                   </label>
-                  <label><span><b>数据库后显示编码</b><small>在库名右侧显示字符集，空间紧张时可关闭</small></span>
+                  <label><span><b>数据库后显示编码</b></span>
                     <Toggle checked={databaseSettings().showDatabaseCharset} onChange={value => setDatabaseSettings({ showDatabaseCharset: value })} />
                   </label>
-                  <label><span><b>单击表展开信息栏</b><small>关闭后单击只选中，不弹出右侧信息栏</small></span>
+                  <label><span><b>单击表展开信息栏</b></span>
                     <Toggle checked={databaseSettings().openInfoOnClick} onChange={value => setDatabaseSettings({ openInfoOnClick: value })} />
                   </label>
                 </div>
@@ -1132,7 +1120,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3 class="settings-section-title">数据表</h3>
               <div class="settings-grid settings-grid-single">
                 <div class="settings-card">
-                  <label><span><b>每页行数</b><small>打开表时一次取多少行</small></span>
+                  <label><span><b>每页行数</b></span>
                     <input type="number" min="10" max="10000" step="10" value={databaseSettings().pageSize}
                       onChange={event => setDatabaseSettings({ pageSize: Number(event.currentTarget.value) })} />
                   </label>
@@ -1143,13 +1131,13 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       <option value="right">右对齐</option>
                     </select>
                   </label>
-                  <label><span><b>复合数据表头</b><small>在列名下方显示类型与注释</small></span>
+                  <label><span><b>表头显示类型与注释</b></span>
                     <Toggle checked={databaseSettings().compositeHeader} onChange={value => setDatabaseSettings({ compositeHeader: value })} />
                   </label>
-                  <label><span><b>固定主键列</b><small>横向滚动时主键列保持可见</small></span>
+                  <label><span><b>固定主键列</b></span>
                     <Toggle checked={databaseSettings().fixedPrimaryKey} onChange={value => setDatabaseSettings({ fixedPrimaryKey: value })} />
                   </label>
-                  <label><span><b>统计总行数</b><small>自动获取总行数 / 总页数</small></span>
+                  <label><span><b>统计总行数</b></span>
                     <Toggle checked={databaseSettings().statTotalRows} onChange={value => setDatabaseSettings({ statTotalRows: value })} />
                   </label>
                   <label><span><b>滚动方式</b></span>
@@ -1169,13 +1157,13 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3 class="settings-section-title">SQL 查询</h3>
               <div class="settings-grid settings-grid-single">
                 <div class="settings-card">
-                  <label><span><b>加载全库字段</b><small>编辑器可跨库提示字段名</small></span>
+                  <label><span><b>跨库字段补全</b></span>
                     <Toggle checked={databaseSettings().loadAllColumns} onChange={value => setDatabaseSettings({ loadAllColumns: value })} />
                   </label>
-                  <label><span><b>危险 SQL 确认</b><small>执行 DELETE / DROP 等操作前先确认</small></span>
+                  <label><span><b>危险 SQL 确认</b><small>包括 DELETE、DROP 等操作</small></span>
                     <Toggle checked={databaseSettings().confirmDangerousSql} onChange={value => setDatabaseSettings({ confirmDangerousSql: value })} />
                   </label>
-                  <label><span><b>失败即停</b><small>批量执行出错时立即停止后续语句</small></span>
+                  <label><span><b>批量执行出错时停止</b></span>
                     <Toggle checked={databaseSettings().stopOnError} onChange={value => setDatabaseSettings({ stopOnError: value })} />
                   </label>
                 </div>
@@ -1183,7 +1171,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             </div>
           </Show>
           <Show when={page() === "cli"}>
-            <PlaceholderSettingsPage title="CLI" description="命令行工具和外部程序集成设置。" sections={[
+            <PlaceholderSettingsPage title="CLI" sections={[
               { title: "命令行", groups: [[
                 { label: "默认 Shell", value: "PowerShell" },
                 { label: "复用已有终端窗口", toggle: true },
@@ -1194,11 +1182,11 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
           <Show when={page() === "aiModels"}>
             <div class="settings-page ai-settings-page">
-              <div class="settings-page-heading"><h2>模型配置</h2><p>添加模型供应商配置，聊天页可全局使用。只显示已经添加的供应商。</p></div>
+              <div class="settings-page-heading"><h2>模型配置</h2></div>
               <div class="ai-config-layout">
                 <aside class="ai-provider-panel">
                   <div class="ai-provider-panel-head">
-                    <div><strong>供应商</strong><span>添加模型供应商配置，聊天页可全局使用。</span></div>
+                    <div><strong>供应商</strong></div>
                     <button type="button" class="ai-provider-add-button" onClick={() => setShowAIProviderPicker(value => !value)}>＋ 添加</button>
                     <Show when={showAIProviderPicker()}>
                       <div class="ai-provider-picker-backdrop" role="presentation" onClick={() => setShowAIProviderPicker(false)}>
@@ -1225,8 +1213,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                   </div>
                   <Show when={aiProviders().length === 0}>
                     <div class="ai-provider-empty">
-                      <strong>还没有供应商</strong>
-                      <span>点击右上角添加按钮，选择供应商后创建配置。</span>
+                      <strong>暂无供应商</strong>
                     </div>
                   </Show>
                   <div class="ai-provider-list" onWheel={handleIsolatedWheel}>
@@ -1259,17 +1246,16 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                   <Show when={activeAIProviderId()} fallback={
                     <div class="ai-config-empty">
                       <span class="ai-config-empty-icon"><Icon name="sparkles" size={22} /></span>
-                      <h3>选择或新增供应商配置</h3>
-                      <p>然后在这里维护凭据和模型。</p>
+                      <h3>选择或添加供应商</h3>
                     </div>
                   }>
                     <div class="ai-config-panel-heading">
                       <AIProviderIcon provider={aiConfig().provider} size={21} />
-                      <div><strong>配置详情</strong><span>填写凭据、添加模型，并配置模型参数。</span></div>
+                      <div><strong>配置详情</strong></div>
                       <button type="button" class="settings-inline-button danger" onClick={() => void removeAIProvider(aiConfig())}>删除供应商</button>
                     </div>
                     <div class="ai-config-scroll" onWheel={handleIsolatedWheel}>
-                    <Show when={aiConfigLoading()}><div class="settings-note">正在读取已保存的模型配置…</div></Show>
+                    <Show when={aiConfigLoading()}><div class="settings-note">正在加载…</div></Show>
                     <div class="settings-card ai-config-card">
                       <label><span><b>名称</b></span><input value={aiConfig().display_name} placeholder="例如：DeepSeek 日常使用" onInput={event => patchAIConfig({ display_name: event.currentTarget.value })} /></label>
                       <label><span><b>API Endpoint</b></span><input value={aiConfig().endpoint} placeholder="https://api.deepseek.com" onInput={event => patchAIConfig({ endpoint: event.currentTarget.value })} /></label>
@@ -1294,7 +1280,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       </label>
                       <div class="ai-header-editor">
                         <div class="ai-header-editor-head">
-                          <div><strong>自定义 Header</strong><small>覆盖同名请求头，应用于聊天、连接测试和模型列表请求。</small></div>
+                          <div><strong>自定义 Header</strong><small>覆盖同名请求头</small></div>
                           <button type="button" class="settings-inline-button" onClick={() => commitAIHeaderRows([...aiHeaderRows(), { key: "", value: "" }])}>＋ 添加 Header</button>
                         </div>
                         <For each={aiHeaderRows()}>{(row, index) => (
@@ -1318,7 +1304,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                     </div>
                     <div class="settings-card ai-config-card ai-model-config-card">
                       <div class="ai-model-panel-head">
-                        <div><strong>模型</strong><span>聊天页会使用这里启用的模型。</span></div>
+                        <div><strong>模型</strong></div>
                         <div class="ai-model-panel-actions">
                           <span class="ai-model-count-badge">{configuredAIModels().filter(model => model.model.trim()).length} 个 / {configuredAIModels().filter(model => model.enabled && model.model.trim()).length} 启用</span>
                           <button type="button" class="settings-inline-button" disabled={aiModelsLoading()} onClick={() => void fetchAIModels()}>{aiModelsLoading() ? "获取中…" : "获取可用模型"}</button>
@@ -1338,7 +1324,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       </Show>
                       <div class="ai-model-list">
                         <Show when={configuredAIModels().length === 0}>
-                          <div class="ai-model-empty">暂无模型，请添加模型或手动输入模型 ID。</div>
+                          <div class="ai-model-empty">暂无模型</div>
                         </Show>
                         <For each={configuredAIModels()}>{model => (
                           <div class="ai-model-item">
@@ -1397,7 +1383,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
           </Show>
 
           <Show when={page() === "aiMcp"}>
-            <PlaceholderSettingsPage title="MCP" description="Model Context Protocol 服务连接设置。" sections={[
+            <PlaceholderSettingsPage title="MCP" sections={[
               { title: "MCP 服务", groups: [[
                 { label: "启用 MCP", toggle: true },
                 { label: "服务列表", value: "暂不可用" },
@@ -1407,7 +1393,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
           </Show>
 
           <Show when={page() === "aiSearch"}>
-            <PlaceholderSettingsPage title="自定义搜索引擎" description="为 AI 助手配置外部搜索来源。" sections={[
+            <PlaceholderSettingsPage title="自定义搜索引擎" sections={[
               { title: "搜索引擎", groups: [[
                 { label: "默认搜索引擎", value: "暂不可用" },
                 { label: "搜索 API 地址", value: "暂不可用" },
@@ -1417,7 +1403,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
           </Show>
 
           <Show when={page() === "account"}>
-            <PlaceholderSettingsPage title="账号" description="账号登录、会员和云端服务设置。" sections={[
+            <PlaceholderSettingsPage title="账号" sections={[
               { title: "账号信息", groups: [[
                 { label: "登录状态", value: "未登录" },
                 { label: "账号邮箱", value: "暂不可用" },
@@ -1426,7 +1412,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             ]} />
           </Show>
           <Show when={page() === "shortcutsBasic"}>
-            <PlaceholderSettingsPage title="快捷键 · 基础" description="应用全局操作快捷键。" readOnly note="以下为当前版本实际快捷键，暂不支持自定义。" sections={[
+            <PlaceholderSettingsPage title="快捷键 · 基础" readOnly sections={[
               { title: "全局快捷键", groups: [[
                 { label: "快速切换", value: "Ctrl+K" },
                 { label: "新建终端连接", value: "Ctrl+N" },
@@ -1439,7 +1425,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             ]} />
           </Show>
           <Show when={page() === "shortcutsEditor"}>
-            <PlaceholderSettingsPage title="快捷键 · 编辑器" description="SQL 与文本编辑器快捷键。" readOnly note="以下为当前版本实际快捷键，暂不支持自定义。" sections={[
+            <PlaceholderSettingsPage title="快捷键 · 编辑器" readOnly sections={[
               { title: "编辑器快捷键", groups: [[
                 { label: "执行查询", value: "Ctrl+Enter" },
                 { label: "保存远程文件", value: "Ctrl+S" },
@@ -1450,7 +1436,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             ]} />
           </Show>
           <Show when={page() === "shortcutsSsh"}>
-            <PlaceholderSettingsPage title="快捷键 · SSH / 终端" description="终端会话中的快捷操作。" readOnly note="以下为当前版本实际快捷键，暂不支持自定义。" sections={[
+            <PlaceholderSettingsPage title="快捷键 · SSH / 终端" readOnly sections={[
               { title: "终端快捷键", groups: [[
                 { label: "终端搜索", value: "Ctrl+F" },
                 { label: "复制", value: "Ctrl+C", hint: "有选中文本时复制，否则发送中断" },
@@ -1459,7 +1445,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             ]} />
           </Show>
           <Show when={page() === "shortcutsDatabase"}>
-            <PlaceholderSettingsPage title="快捷键 · 数据库" description="数据库工作区快捷操作。" readOnly note="以下为当前版本实际快捷键，暂不支持自定义。" sections={[
+            <PlaceholderSettingsPage title="快捷键 · 数据库" readOnly sections={[
               { title: "数据库快捷键", groups: [[
                 { label: "执行查询", value: "Ctrl+Enter" },
                 { label: "补全选择", value: "↑ / ↓" },
@@ -1469,28 +1455,28 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
             ]} />
           </Show>
           <Show when={page() === "shortcutsDocker"}>
-            <PlaceholderSettingsPage title="快捷键 · Docker" description="Docker 工作区快捷操作。" readOnly note="以下为当前版本实际快捷键，暂不支持自定义。" sections={[
+            <PlaceholderSettingsPage title="快捷键 · Docker" readOnly sections={[
               { title: "Docker 快捷键", groups: [[
-                { label: "专属快捷键", value: "—", hint: "当前版本未提供 Docker 专属快捷键" },
+                { label: "专属快捷键", value: "—", hint: "暂无专属快捷键" },
               ]] },
             ]} />
           </Show>
           <Show when={page() === "storage"}>
             <div class="settings-page">
-              <div class="settings-page-heading"><h2>储存仓库</h2><p>本地数据、备份恢复和资产同步设置。</p></div>
+              <div class="settings-page-heading"><h2>储存仓库</h2></div>
               <h3>资产同步</h3>
               <div class="settings-grid">
                 <div class="settings-card">
                   <label class="settings-row-unavailable"><span><b>本地数据</b><small>会清空本地连接和配置</small></span><DisabledSelect value="清理本地数据" /></label>
-                  <label class="settings-row-unavailable"><span><b>备份 / 恢复</b><small>资产丢失时可尝试恢复</small></span><DisabledSelect value="恢复备份" /></label>
-                  <label><span><b>导入 / 导出</b><small>导入会以新资产追加，不会覆盖现有连接</small></span>
+                  <label class="settings-row-unavailable"><span><b>备份 / 恢复</b></span><DisabledSelect value="恢复备份" /></label>
+                  <label><span><b>导入 / 导出</b><small>导入时保留现有连接</small></span>
                     <span class="settings-image-actions">
                       <input ref={importSessionsInput} class="settings-file-input" type="file" accept=".json,application/json" onChange={importSessionsFromSettings} />
                       <button class="settings-inline-button" disabled={storageBusy()} onClick={() => importSessionsInput?.click()}>导入</button>
                       <button class="settings-inline-button" disabled={storageBusy()} onClick={() => void exportSessionsFromSettings()}>导出</button>
                     </span>
                   </label>
-                  <label class="settings-row-unavailable"><span><b>自动同步</b><small>新建资产后自动同步</small></span><DisabledToggle /></label>
+                  <label class="settings-row-unavailable"><span><b>自动同步</b></span><DisabledToggle /></label>
                 </div>
                 <div class="settings-card settings-card-unavailable">
                   <label class="settings-row-unavailable"><span><b>同步源</b></span><DisabledSelect value="关闭" /></label>
@@ -1502,16 +1488,16 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
           <Show when={page() === "ssh"}>
             <div class="settings-page">
-              <div class="settings-page-heading"><h2>SSH / 终端</h2><p>管理终端交互、连接恢复和 SFTP 工作区行为。</p></div>
+              <div class="settings-page-heading"><h2>SSH / 终端</h2></div>
               <h3>终端交互</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>剪贴板</strong><span>控制复制和粘贴快捷操作</span></div>
-                  <label><span><b>选中后自动复制</b><small>鼠标选中文本后立即写入剪贴板</small></span><Toggle checked={terminalSettings().copyOnSelect} onChange={value => updateSetting("copyOnSelect", value)} /></label>
-                  <label><span><b>Ctrl+V 粘贴</b><small>在终端中使用系统粘贴快捷键</small></span><Toggle checked={terminalSettings().ctrlVPaste} onChange={value => updateSetting("ctrlVPaste", value)} /></label>
+                  <div class="settings-card-title"><strong>剪贴板</strong></div>
+                  <label><span><b>选中后自动复制</b></span><Toggle checked={terminalSettings().copyOnSelect} onChange={value => updateSetting("copyOnSelect", value)} /></label>
+                  <label><span><b>Ctrl+V 粘贴</b></span><Toggle checked={terminalSettings().ctrlVPaste} onChange={value => updateSetting("ctrlVPaste", value)} /></label>
                 </div>
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>鼠标操作</strong><span>设置终端内鼠标按键行为</span></div>
+                  <div class="settings-card-title"><strong>鼠标操作</strong></div>
                   <label><span>鼠标中键执行</span>
                     <select value={terminalSettings().middleClickAction} onChange={event => updateSetting("middleClickAction", event.currentTarget.value as "paste" | "none")}>
                       <option value="none">不执行</option><option value="paste">粘贴</option>
@@ -1528,29 +1514,29 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
               <h3>连接与文件管理</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>SSH 会话</strong><span>连接异常中断后的处理方式</span></div>
-                  <label><span><b>断开后自动重连</b><small>网络恢复后自动尝试重新建立会话</small></span><Toggle checked={terminalSettings().reconnectOnDisconnect} onChange={value => updateSetting("reconnectOnDisconnect", value)} /></label>
-                  <label><span><b>关闭会话前二次确认</b><small>关闭终端、会话标签或数据库连接时弹出确认提示，避免误触中断正在进行的操作</small></span><Toggle checked={terminalSettings().confirmBeforeClose} onChange={value => updateSetting("confirmBeforeClose", value)} /></label>
+                  <div class="settings-card-title"><strong>SSH 会话</strong></div>
+                  <label><span><b>断开后自动重连</b></span><Toggle checked={terminalSettings().reconnectOnDisconnect} onChange={value => updateSetting("reconnectOnDisconnect", value)} /></label>
+                  <label><span><b>关闭会话前确认</b></span><Toggle checked={terminalSettings().confirmBeforeClose} onChange={value => updateSetting("confirmBeforeClose", value)} /></label>
                 </div>
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>SFTP 文件管理</strong><span>设置文件工作区的默认行为</span></div>
-                  <label><span><b>连接后打开文件管理</b><small>SSH 会话建立后自动显示 SFTP 面板</small></span><Toggle checked={terminalSettings().openFileManagerOnConnect} onChange={value => updateSetting("openFileManagerOnConnect", value)} /></label>
+                  <div class="settings-card-title"><strong>SFTP 文件管理</strong></div>
+                  <label><span><b>连接后打开文件管理</b></span><Toggle checked={terminalSettings().openFileManagerOnConnect} onChange={value => updateSetting("openFileManagerOnConnect", value)} /></label>
                 </div>
               </div>
 
               <h3>文件列表显示</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>布局</strong><span>SFTP 文件工作区的排列方式</span></div>
-                  <label><span><b>文件列表布局</b><small>左右：终端与文件并排；上下：文件面板放在终端下方</small></span>
+                  <div class="settings-card-title"><strong>布局</strong></div>
+                  <label><span><b>文件列表布局</b></span>
                     <select value={uiStore.filesStacked() ? "stacked" : "side"} onChange={event => uiStore.setFilesStacked(event.currentTarget.value === "stacked")}>
                       <option value="side">左右布局</option><option value="stacked">上下布局</option>
                     </select>
                   </label>
-                  <label><span><b>显示隐藏文件</b><small>在文件列表中显示以点开头的隐藏文件</small></span><Toggle checked={showHiddenFiles()} onChange={value => setShowHiddenFilesPreference(value)} /></label>
+                  <label><span><b>显示隐藏文件</b></span><Toggle checked={showHiddenFiles()} onChange={value => setShowHiddenFilesPreference(value)} /></label>
                 </div>
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>远程文件显示列</strong><span>当前：{fileColumnsSummary()}</span></div>
+                  <div class="settings-card-title"><strong>远程文件显示列</strong></div>
                   <div class="settings-column-grid">
                     <For each={FILE_COLUMN_OPTIONS}>{option => (
                       <button
@@ -1558,7 +1544,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                         class={`settings-column-chip ${fileColumns()[option.key] ? "on" : ""}`}
                         aria-pressed={fileColumns()[option.key]}
                         disabled={option.key === "name"}
-                        title={option.key === "name" ? "名称列承载文件行，不能关闭" : `显示/隐藏${option.label}列`}
+                        title={option.key === "name" ? "名称列不可隐藏" : `显示/隐藏${option.label}列`}
                         onClick={() => toggleFileColumn(option.key)}
                       >
                         <Icon name={fileColumns()[option.key] ? "check" : "plus"} size={11} />
@@ -1566,36 +1552,35 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       </button>
                     )}</For>
                   </div>
-                  <p class="settings-note">名称列不可关闭；修改后已打开的文件列表会立即跟随更新。</p>
-                  <button class="settings-inline-button" onClick={resetFileColumns}>恢复默认列（名称、修改时间、类型、大小）</button>
+                  <button class="settings-inline-button" onClick={resetFileColumns}>恢复默认列</button>
                 </div>
               </div>
 
               <h3>终端功能</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <label><span><b>SSH/SFTP 路径联动</b><small>终端工作目录与文件管理器路径保持同步</small></span><Toggle checked={uiStore.pathLinked()} onChange={uiStore.setPathLinked} /></label>
-                  <label><span><b>终端命令输入提示</b><small>输入命令时显示历史与补全建议</small></span><Toggle checked={terminalSettings().commandHints} onChange={value => updateSetting("commandHints", value)} /></label>
-                  <label><span><b>SSH 历史命令</b><small>记录并复用历史输入命令</small></span><Toggle checked={terminalSettings().sshHistory} onChange={value => updateSetting("sshHistory", value)} /></label>
+                  <label><span><b>SSH/SFTP 路径联动</b></span><Toggle checked={uiStore.pathLinked()} onChange={uiStore.setPathLinked} /></label>
+                  <label><span><b>终端命令输入提示</b></span><Toggle checked={terminalSettings().commandHints} onChange={value => updateSetting("commandHints", value)} /></label>
+                  <label><span><b>记录 SSH 命令历史</b></span><Toggle checked={terminalSettings().sshHistory} onChange={value => updateSetting("sshHistory", value)} /></label>
                 </div>
                 <div class="settings-card">
-                  <label><span><b>终端声音</b><small>终端响铃时播放提示音</small></span><Toggle checked={terminalSettings().terminalBell} onChange={value => updateSetting("terminalBell", value)} /></label>
-                  <label class="settings-row-unavailable"><span><b>清屏时保留屏幕内容</b><small>执行清屏后保留当前屏幕快照</small></span><DisabledToggle /></label>
-                  <label class="settings-row-unavailable"><span><b>日志储存目录</b><small>指定终端会话日志保存位置</small></span><DisabledSelect value="不填写则关闭日志记录" /></label>
+                  <label><span><b>终端响铃</b></span><Toggle checked={terminalSettings().terminalBell} onChange={value => updateSetting("terminalBell", value)} /></label>
+                  <label class="settings-row-unavailable"><span><b>清屏时保留屏幕内容</b></span><DisabledToggle /></label>
+                  <label class="settings-row-unavailable"><span><b>日志储存目录</b></span><DisabledSelect value="不填写则关闭日志记录" /></label>
                 </div>
               </div>
 
               <h3>SFTP</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>打开方式</strong><span>双击与“编辑文本”的默认行为</span></div>
-                  <label><span><b>默认编辑器</b><small>文本文件默认用内置编辑器，还是交给系统默认程序</small></span>
+                  <div class="settings-card-title"><strong>打开方式</strong></div>
+                  <label><span><b>默认编辑器</b></span>
                     <select value={sftp().defaultEditor} onChange={event => updateSftp({ defaultEditor: event.currentTarget.value === "system" ? "system" : "builtin" })}>
                       <option value="builtin">内置编辑器</option>
                       <option value="system">系统默认程序</option>
                     </select>
                   </label>
-                  <label><span><b>双击打开文件逻辑</b><small>自动判断：文本按默认编辑器，其它文件用系统程序</small></span>
+                  <label><span><b>双击文件时</b></span>
                     <select value={sftp().doubleClickAction} onChange={event => updateSftp({ doubleClickAction: event.currentTarget.value as SftpDoubleClickAction })}>
                       <option value="auto">自动判断编辑 / 打开</option>
                       <option value="editor">始终用内置编辑器</option>
@@ -1605,8 +1590,8 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                   </label>
                 </div>
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>存储与超时</strong><span>文件列表与下载的默认行为</span></div>
-                  <label><span><b>文件列表读取超时时间（秒）</b><small>范围 {SFTP_LIST_TIMEOUT_MIN}–{SFTP_LIST_TIMEOUT_MAX} 秒，超时后提示重新加载</small></span>
+                  <div class="settings-card-title"><strong>存储与超时</strong></div>
+                  <label><span><b>文件列表读取超时</b><small>{SFTP_LIST_TIMEOUT_MIN}–{SFTP_LIST_TIMEOUT_MAX} 秒</small></span>
                     <input
                       type="number"
                       min={SFTP_LIST_TIMEOUT_MIN}
@@ -1618,7 +1603,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       onBlur={commitSftpTimeout}
                     />
                   </label>
-                  <label class="settings-row-wide"><span><b>默认保存路径</b><small>下载 / 另存为时默认落到的目录，留空则使用系统位置</small></span>
+                  <label class="settings-row-wide"><span><b>默认保存路径</b></span>
                     <span class="settings-path-field">
                       <input type="text" placeholder="留空则使用系统位置" value={sftp().downloadDir} onInput={event => updateSftp({ downloadDir: event.currentTarget.value })} />
                       <button class="settings-inline-button" onClick={() => void chooseSftpDownloadDir()}>选择…</button>
@@ -1627,15 +1612,14 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       </Show>
                     </span>
                   </label>
-                  <p class="settings-note">超时时间只作用于目录读取；传输队列的超时与限速在文件工作区里单独设置。</p>
                 </div>
               </div>
 
               <h3>服务器概览</h3>
               <div class="settings-grid">
                 <div class="settings-card">
-                  <div class="settings-card-title"><strong>状态采集</strong><span>通过独立的 SSH Exec 通道采集只读指标</span></div>
-                  <label><span><b>主机状态仪表盘</b><small>关闭后停用 SSH 主机状态的自动采集</small></span><Toggle checked={getOverviewSettings().enabled} onChange={value => setOverviewSettings({ enabled: value })} /></label>
+                  <div class="settings-card-title"><strong>状态采集</strong></div>
+                  <label><span><b>主机状态仪表盘</b></span><Toggle checked={getOverviewSettings().enabled} onChange={value => setOverviewSettings({ enabled: value })} /></label>
                   <Show when={getOverviewSettings().enabled}>
                     <label><span>刷新频率</span>
                       <select value={String(getOverviewSettings().refreshIntervalSec)} onChange={event => setOverviewSettings({ refreshIntervalSec: Number(event.currentTarget.value) })}>
@@ -1645,10 +1629,8 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
                       </select>
                     </label>
                   </Show>
-                  <p class="settings-note">采集使用只读命令完成，不会写入终端会话；命令缺失的指标会自动跳过。关闭仪表盘后仍可在概览面板手动刷新。</p>
                 </div>
               </div>
-              <p class="settings-note settings-session-note">会话标签、顺序、固定状态和活动标签会自动保存；应用启动后以离线标签恢复，不会自动批量连接。</p>
             </div>
           </Show>
 
@@ -1658,13 +1640,12 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
 
           <Show when={page() === "version"}>
             <div class="settings-page version-settings-page">
-              <div class="settings-page-heading"><h2>版本</h2><p>查看当前版本并获取 PortNest 的最新更新。</p></div>
+              <div class="settings-page-heading"><h2>版本</h2></div>
               <section class="version-card">
                 <div class="version-mark">P</div>
                 <div class="version-summary">
                   <strong>PortNest</strong>
                   <span>当前版本 {appVersion()}</span>
-                  <p>SSH、SFTP、数据库与本地终端工作区</p>
                 </div>
                 <button class="version-update-button" disabled={checkingUpdate()} onClick={handleCheckUpdate}>
                   <Icon name="refresh" size={16} />
@@ -1681,7 +1662,7 @@ export const SettingsModal: Component<SettingsModalProps> = (props) => {
       </div>
 
       <footer class="settings-footer">
-        <span>{page() === "aiModels" ? "模型配置需点击保存后生效" : "设置会自动保存并立即生效"}</span>
+        <Show when={page() === "aiModels"}><span>模型配置需手动保存</span></Show>
         <div class="settings-footer-actions">
           <button class="settings-footer-secondary" onClick={resetAppearanceSettings}>恢复默认设置</button>
           <button class="settings-footer-primary" onClick={props.onClose}>完成</button>

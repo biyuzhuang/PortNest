@@ -379,7 +379,7 @@ export const DesignerView: Component<Props> = props => {
                   <Show when={columns().length === 0}>
                     <tr>
                       <td colspan="9">
-                        <div class="db-designer-blank">还没有字段，点工具条「添加字段」开始</div>
+                        <div class="db-designer-blank">暂无字段</div>
                       </td>
                     </tr>
                   </Show>
@@ -438,7 +438,7 @@ export const DesignerView: Component<Props> = props => {
           </Match>
 
           <Match when={tab() === "foreign"}>
-            <Show when={(props.definition.foreign_keys || []).length > 0} fallback={<div class="db-grid-empty"><Icon name="link" size={18} /><p>还没有外键约束</p><small>建表时写入 CREATE TABLE，改表时以 ALTER TABLE 追加</small></div>}>
+            <Show when={(props.definition.foreign_keys || []).length > 0} fallback={<div class="db-grid-empty"><Icon name="link" size={18} /><p>暂无外键约束</p></div>}>
               <div class="db-grid-wrap">
                 <table class="db-grid is-designer">
                   <colgroup><col style={{ width: "30px" }} /><col style={{ width: "210px" }} /><col style={{ width: "170px" }} /><col style={{ width: "150px" }} /><col style={{ width: "170px" }} /><col style={{ width: "116px" }} /><col style={{ width: "116px" }} /><col /></colgroup>
@@ -486,8 +486,7 @@ export const DesignerView: Component<Props> = props => {
           <Match when={tab() === "triggers"}>
             <div class="db-grid-empty">
               <Icon name="activity" size={18} />
-              <p>触发器不在设计器里编辑</p>
-              <small>触发器依附于表但属于独立对象，这里只做展示位；改触发器请用 SQL 查询（SHOW CREATE TRIGGER）。</small>
+              <p>请使用 SQL 管理触发器</p>
             </div>
           </Match>
 
@@ -520,7 +519,7 @@ export const DesignerView: Component<Props> = props => {
               <p class="db-options-note">
                 {mysql()
                   ? "引擎与字符集变更会触发 ALTER TABLE，大表可能锁表。"
-                  : "PostgreSQL 的字符集由数据库决定，不能在表级修改；字段自增用 IDENTITY，注释用 COMMENT ON 写入。"}
+                  : "PostgreSQL 不支持表级字符集。"}
               </p>
             </div>
           </Match>
@@ -543,7 +542,7 @@ export const DesignerView: Component<Props> = props => {
           </Match>
 
           <Match when={tab() === "sql"}>
-            <Show when={props.preview.length > 0} fallback={<div class="db-grid-empty"><p>还没有生成 SQL</p><small>点工具条「生成预览」按当前设计生成语句</small></div>}>
+            <Show when={props.preview.length > 0} fallback={<div class="db-grid-empty"><p>暂无 SQL 预览</p></div>}>
               <pre class="db-ddl is-inline"><SqlCode sql={props.preview.join("\n\n")} /></pre>
             </Show>
           </Match>

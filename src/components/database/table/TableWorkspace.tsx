@@ -243,7 +243,6 @@ export const TableWorkspace: Component<Props> = props => {
           </div>
           <div class="db-transfer-card">
             <h4><Icon name="export" size={16} />导出</h4>
-            <p>导出当前页为 CSV，或用对象面板的「导出 SQL」导出整库结构与数据。</p>
             <button class="db-btn" onClick={() => props.actions.onExportCsvFile()}>导出本页 CSV</button>
           </div>
         </div>

@@ -445,15 +445,6 @@ export const ApiWorkspace: Component<Props> = (props) => {
             valuePlaceholder="参数值，可用 {{变量}}"
             onChange={(rows: ApiKv[]) => patch({ params: rows })}
           />
-          <div class="api-hint" style={{ padding: "0 12px" }}>
-            <Icon name="info" size={12} />
-            <span>
-              这里的参数会自动拼到地址后面（不做手动编码）。
-              <Show when={apiStore.activeEnvironment()}>
-                {" "}当前环境「{apiStore.activeEnvironment()!.name}」共 {Object.keys(apiStore.environmentVariables()).length} 个变量。
-              </Show>
-            </span>
-          </div>
         </Show>
 
         <Show when={tab().requestSection === "headers"}>
@@ -463,10 +454,6 @@ export const ApiWorkspace: Component<Props> = (props) => {
             valuePlaceholder="值，可用 {{变量}}"
             onChange={(rows: ApiKv[]) => patch({ headers: rows })}
           />
-          <div class="api-hint" style={{ padding: "0 12px" }}>
-            <Icon name="info" size={12} />
-            <span>Content-Type 会按「请求体」类型自动补齐，显式写了以你写的为准。</span>
-          </div>
         </Show>
 
         <Show when={tab().requestSection === "body"}>
@@ -505,10 +492,7 @@ export const ApiWorkspace: Component<Props> = (props) => {
                 <span class="api-body-tip">按 <code>key=value&amp;key=value</code> 书写</span>
               </Show>
             </div>
-            <Show
-              when={tab().bodyType !== "none"}
-              fallback={<div class="api-hint" style={{ "margin-top": 0 }}><Icon name="info" size={12} /><span>GET / HEAD 通常不需要请求体；需要时先选一种类型。</span></div>}
-            >
+            <Show when={tab().bodyType !== "none"}>
               <textarea
                 class="api-textarea"
                 value={tab().body}
@@ -599,7 +583,7 @@ export const ApiWorkspace: Component<Props> = (props) => {
               </Show>
               <div class="api-hint">
                 <Icon name="lock" size={12} />
-                <span>凭据只保存在本机加密库，不会同步到任何服务器；日志与历史里会自动脱敏显示。</span>
+                <span>凭据在本机加密保存</span>
               </div>
             </div>
           </div>
@@ -664,10 +648,6 @@ export const ApiWorkspace: Component<Props> = (props) => {
               <Icon name="plus" size={12} />
               添加断言
             </button>
-            <div class="api-hint">
-              <Icon name="info" size={12} />
-              <span>断言在收到响应后立即执行，结果显示在响应区的「断言」页签；批量运行时也会汇总。</span>
-            </div>
           </div>
         </Show>
       </div>
@@ -729,15 +709,12 @@ export const ApiWorkspace: Component<Props> = (props) => {
             <pre class="api-code-block"><code>{generatedCode()?.code ?? ""}</code></pre>
 
             <footer class="api-code-foot">
-              <span class={`api-code-note ${generatedCode()?.unresolved.length ? "is-warn" : ""}`}>
-                <Icon name={generatedCode()?.unresolved.length ? "alert" : "info"} size={12} />
-                <Show
-                  when={generatedCode()?.unresolved.length}
-                  fallback={<span>变量已按当前环境替换，可复制后直接运行。</span>}
-                >
-                  <span>未定义的变量保留 <code>{"{{name}}"}</code>：{generatedCode()!.unresolved.join("、")}</span>
-                </Show>
-              </span>
+              <Show when={generatedCode()?.unresolved.length}>
+                <span class="api-code-note is-warn">
+                  <Icon name="alert" size={12} />
+                  未定义变量：{generatedCode()!.unresolved.join("、")}
+                </span>
+              </Show>
               <button class="api-code-copy" onClick={() => copy(generatedCode()?.code ?? "", "代码已复制到剪贴板")}>
                 <Icon name="copyPlus" size={12} />
                 复制代码

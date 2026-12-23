@@ -651,10 +651,7 @@ export const AssetList: Component<AssetListProps> = (props) => {
         <Show when={visibleFolders().length === 0 && visibleConnections().length === 0 && visibleApiRequests().length === 0}>
           <div class="asset-empty">
             <span><ProtocolIcon kind={uiStore.assetFilter() === "database" ? "database" : uiStore.assetFilter() === "api" ? "api" : "terminal"} size={16} /></span>
-            <strong>{query() ? "没有匹配的资产" : "这里还没有资产"}</strong>
-            <p class="asset-empty-hint">
-              {query() ? "换个关键词试试，或清空搜索查看全部资产" : "新建连接或接口请求，或从其他工具导入现有配置"}
-            </p>
+            <strong>{query() ? "没有匹配的资产" : "暂无资产"}</strong>
             <button onClick={() => uiStore.assetFilter() === "api" ? props.onNewConnection(folderId() ?? undefined, "api") : props.onNewConnection(folderId() ?? undefined)}>{uiStore.assetFilter() === "api" ? "新建接口请求" : "新建终端连接"}</button>
           </div>
         </Show>

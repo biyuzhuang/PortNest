@@ -142,7 +142,7 @@ export const ApiResponse: Component<Props> = (props) => {
           when={props.response}
           fallback={
             <div class="api-empty" style={{ padding: "28px 16px" }}>
-              <p>{props.sending ? "请求已发出，正在等待服务端返回…" : "发送请求后，响应体会显示在这里。"}</p>
+              <p>{props.sending ? "等待响应…" : "暂无响应"}</p>
             </div>
           }
         >
@@ -164,7 +164,7 @@ export const ApiResponse: Component<Props> = (props) => {
                 <Show when={props.section === "body"}>
                   <Show
                     when={body().text}
-                    fallback={<div class="api-empty" style={{ padding: "24px 16px" }}><p>响应体为空（204 或服务端未返回内容）。</p></div>}
+                    fallback={<div class="api-empty" style={{ padding: "24px 16px" }}><p>响应体为空</p></div>}
                   >
                     <pre class="api-code">{body().json && pretty() ? highlightJson(body().text) : body().text}</pre>
                   </Show>
@@ -219,7 +219,7 @@ export const ApiResponse: Component<Props> = (props) => {
                     when={response().assertions.length > 0}
                     fallback={
                       <div class="api-empty" style={{ padding: "24px 16px" }}>
-                        <p>这个请求还没有断言。切到「断言」分区可以为状态码、响应字段或耗时设置校验。</p>
+                        <p>暂无断言</p>
                       </div>
                     }
                   >

@@ -81,7 +81,7 @@ export const FilterSortPanel: Component<Props> = props => {
           </button>
         </div>
 
-        <Show when={draft().conditions.length > 0} fallback={<p class="db-filters-empty">还没有筛选条件。添加后按「应用」生效，条件之间会下推到 SQL。</p>}>
+        <Show when={draft().conditions.length > 0} fallback={<p class="db-filters-empty">暂无筛选条件</p>}>
           <div class="db-filters-list">
             <For each={draft().conditions}>{(condition, index) => {
               const arity = () => operatorArity(condition.operator);
@@ -139,7 +139,7 @@ export const FilterSortPanel: Component<Props> = props => {
           </button>
         </div>
 
-        <Show when={orders().length > 0} fallback={<p class="db-filters-empty">当前按主键顺序返回。</p>}>
+        <Show when={orders().length > 0} fallback={<p class="db-filters-empty">按主键排序</p>}>
           <div class="db-filters-list">
             <For each={orders()}>{(order, index) => (
               <div class="db-cond">
