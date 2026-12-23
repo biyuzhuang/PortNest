@@ -184,6 +184,34 @@ Get-FileHash $installer -Algorithm SHA256
 Get-FileHash $signature -Algorithm SHA256
 ```
 
+### 4.4 可选：构建含 WebView2 的离线完整安装包
+
+标准安装包使用 `downloadBootstrapper`（安装时联网下载 WebView2）。为未安装 WebView2 或离线的 Windows 10 机器，可额外构建一个内置 WebView2 离线运行时的安装包（`offlineInstaller`，体积约 300MB）：
+
+```powershell
+# 方式一：与标准包一起完整构建（会重新编译一次）
+npm run tauri:build -- --config src-tauri\tauri.offline.conf.json
+
+# 方式二：复用刚完成的标准构建，只重新打离线包
+npx tauri bundle --config src-tauri\tauri.offline.conf.json
+```
+
+`src-tauri\tauri.offline.conf.json` 仅覆盖 `bundle.windows.webviewInstallMode`，其余配置与标准构建一致。打包器会从微软下载 WebView2 离线安装包（约 281MB）并缓存到 `%LOCALAPPDATA%\tauri\x64\<GUID>\MicrosoftEdgeWebView2RuntimeInstallerX64.exe`；若构建机网络受限导致 `failed to bundle project`，可用可用的代理手动下载后放到该缓存目录，再执行方式二（打包前仍会 HEAD 校验 http://go.microsoft.com/fwlink/?linkid=2124701 的重定向地址，必要时为当前终端设置 `HTTPS_PROXY`）。
+
+两种构建的 NSIS 输出文件名相同，离线包必须改名后单独保存：
+
+```powershell
+$version="0.9.1"
+$bundleDir="src-tauri\target\release\bundle\nsis"
+$offline="PortNest_${version}_x64-setup-offline.exe"
+
+# 先把离线包改名保存，再重新构建/恢复标准包到原文件名
+Rename-Item "$bundleDir\PortNest_${version}_x64-setup.exe" $offline
+Rename-Item "$bundleDir\PortNest_${version}_x64-setup.exe.sig" "$offline.sig"
+```
+
+注意：重命名后 `latest.json` 仍只引用标准包 `PortNest_${version}_x64-setup.exe` 及其签名；离线包仅作为 Release 附件提供给手动下载，不参与应用内自动更新。
+
 ## 5. 安装和功能冒烟测试
 
 发布前至少完成：
@@ -288,6 +316,13 @@ gh release view $tag --json tagName,isDraft,isPrerelease,url,assets
 PortNest_0.0.7_x64-setup.exe
 PortNest_0.0.7_x64-setup.exe.sig
 latest.json
+```
+
+若同时发布了离线包（见 4.4），还应上传：
+
+```text
+PortNest_0.0.7_x64-setup-offline.exe
+PortNest_0.0.7_x64-setup-offline.exe.sig
 ```
 
 全部正确后公开并设为 Latest：
