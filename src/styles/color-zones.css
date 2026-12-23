@@ -73,26 +73,17 @@
 
 /* 2. 导轨：五个模块各自的激活色。
       导轨激活项表达「当前在哪个工作区」（模块标识），不是列表选中态；
-      文字标签保持中性墨色，只有底色与左侧 2px 标识条着色。 */
+      文字标签保持中性墨色，只有淡彩底色着色，不再绘制左侧深色标识条。 */
 .module-rail-btn[data-module].active {
   color: var(--text-1);
   background: color-mix(in srgb, var(--c) 13%, transparent);
-  box-shadow: inset 2px 0 0 var(--c);
 }
 .module-rail-btn[data-module].active small { color: var(--text-1); font-weight: 600; }
 .module-rail-btn[data-module]:not(.active):hover {
   background: color-mix(in srgb, var(--c) 8%, transparent);
 }
 
-/* 3. 资产树：分组标题色块 + 计数徽标淡底（文字保持 --text-2） -------------- */
-.nav-section-title::before {
-  content: "";
-  flex: 0 0 3px;
-  width: 3px;
-  height: 12px;
-  border-radius: 2px;
-  background: var(--c);
-}
+/* 3. 资产树：计数徽标淡底（文字保持 --text-2） ------------------------------ */
 .conn-count,
 .folder-count {
   color: var(--text-2);
@@ -123,18 +114,7 @@
   background: color-mix(in srgb, var(--c) 18%, transparent);
 }
 
-/* 6. 标签类型色条：只是类型标识，不承担选中语义，不改底部 accent 选中条 --- */
-.session-tab[data-kind]::before {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: 8px;
-  right: 8px;
-  height: 2px;
-  border-radius: 0 0 2px 2px;
-  background: var(--c);
-  pointer-events: none;
-}
+/* 6. 标签不再绘制顶部类型色条与底部选中横线，仅靠底色与文字色区分选中态 ---- */
 
 /* 7. 空状态图标井：box-shadow 光晕，零布局影响 ---------------------------- */
 :is(.asset-empty, .right-panel-empty, .ai-empty-state, .ai-model-empty,

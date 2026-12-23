@@ -57,7 +57,7 @@ body {
 .sidebar-search { border-bottom: 1px solid var(--border); }
 .search-icon { color: var(--text-muted); font-size: 14px; }.search-input { flex: 1; }
 .sidebar-nav { flex: 1; overflow-y: auto; user-select: none; -webkit-user-select: none; }
-.sidebar-nav ::selection { background: transparent; }.nav-section-title { justify-content: space-between; text-transform: uppercase; }
+.sidebar-nav ::selection { background: transparent; }
 .connection-item {
   display: flex;
   align-items: center;

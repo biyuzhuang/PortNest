@@ -1386,7 +1386,7 @@ const App: Component = () => {
                   apiStore.setActiveTabId(null);
                 }}
               >
-                <Icon name="list" size={15} />
+                <Icon name="home" size={15} />
               </button>
               <For each={sessions()}>
                 {(session) => {

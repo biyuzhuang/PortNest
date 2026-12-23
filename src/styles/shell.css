@@ -249,7 +249,7 @@
 .module-rail-btn.active {
   color: var(--accent);
   background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
+  box-shadow: none;
 }
 
 .module-rail-btn:focus-visible {
@@ -355,23 +355,23 @@
   padding: 0 8px 0 8px;
   color: var(--text-2);
   background: transparent;
-  border: 0;
-  border-radius: var(--r-sm) var(--r-sm) 0 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-sm);
   font-size: var(--fs-125);
   cursor: pointer;
   user-select: none;
-  transition: color var(--dur-hover) ease, background var(--dur-hover) ease;
+  transition: color var(--dur-hover) ease, background var(--dur-hover) ease, border-color var(--dur-hover) ease;
 }
 
 .session-tab:hover {
   color: var(--text-1);
   background: var(--surface-hover);
+  border-color: var(--line-strong);
 }
 
 .session-tab.active {
   color: var(--text-1);
   background: var(--surface-selected);
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 
 .session-tab.active .session-tab-name {

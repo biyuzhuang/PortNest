@@ -904,7 +904,10 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
       <div class="asset-sidebar">
       <div class="sidebar-header">
-        <strong>资产列表</strong>
+        <strong>
+          <span class="sidebar-header-title">资产列表</span>
+          <span class="conn-count sidebar-header-count">{displayedConnectionCount()}</span>
+        </strong>
         <div class="sidebar-header-actions">
           <button title="搜索" onClick={() => { setSearchOpen(true); window.setTimeout(() => document.querySelector<HTMLInputElement>(".search-input")?.focus(), 0); }}><Icon name="search" /></button>
           <button title="新建终端连接" onClick={() => props.onNewConnection?.()}><Icon name="plus" /></button>
@@ -932,11 +935,6 @@ export const Sidebar: Component<SidebarProps> = (props) => {
 
       <div class="sidebar-nav" onContextMenu={handleSidebarContextMenu}>
         <div class="nav-section">
-          <div class="nav-section-title">
-            <span>资产列表</span>
-            <span class="conn-count">{displayedConnectionCount()}</span>
-          </div>
-
           <Show when={!searchQuery() && state.folders.length > 0}>
             <For each={visibleFolderNodes()}>
               {(node) => {

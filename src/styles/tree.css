@@ -24,11 +24,17 @@
 }
 
 .sidebar-header > strong {
-  overflow: hidden;
+  min-width: 0;
+  flex: 0 1 auto;
   color: var(--text-1);
   font-size: var(--fs-12);
   font-weight: 650;
   letter-spacing: .01em;
+}
+
+.sidebar-header-title {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -133,16 +139,10 @@
   gap: 2px;
 }
 
-.nav-section-title {
-  display: flex;
-  height: 26px;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0 var(--space-3);
-  color: var(--text-3);
-  font-size: var(--fs-105);
-  font-weight: 650;
-  letter-spacing: .06em;
+/* 资产总量徽标：跟在面板标题「资产列表」之后，与标题共用一行 */
+.sidebar-header-count {
+  flex: 0 0 auto;
+  margin-left: -2px;
 }
 
 /* .conn-count and .folder-count share one badge spec in styles/unified.css
