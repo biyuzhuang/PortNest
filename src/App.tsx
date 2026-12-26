@@ -8,13 +8,14 @@ import { RightPanel } from "./components/RightPanel";
 import { ServerOverview } from "./components/ServerOverview";
 import { readTerminalSelection, readTerminalTranscript, refitTerminal } from "./components/TerminalView";
 import { getOverviewSettings } from "./stores/dashboardStore";
-import { ConnectionForm, type ApiRequestSeed } from "./components/ConnectionForm";
+import { ConnectionForm, type ApiRequestSeed, type ConnectionFormTab } from "./components/ConnectionForm";
 import { TerminalView } from "./components/TerminalView";
 import { AssetList } from "./components/AssetList";
 import { SessionImportExport } from "./components/SessionImportExport";
 import { SshKeyPicker } from "./components/SshKeyPicker";
 import { CommandBroadcast } from "./components/CommandBroadcast";
 import { TunnelPanel } from "./components/TunnelPanel";
+import { TunnelStrip } from "./components/TunnelStrip";
 import { FeedbackHost } from "./components/FeedbackHost";
 import { TextContextMenu } from "./components/TextContextMenu";
 import { AIAssistant, type AssistantMode } from "./components/AIAssistant";
@@ -63,6 +64,7 @@ const App: Component = () => {
   const [newFolderParentId, setNewFolderParentId] = createSignal<string | null>(null);
   const [newFolderTouched, setNewFolderTouched] = createSignal(false);
   const [editingConnection, setEditingConnection] = createSignal<ConnectionConfig | null>(null);
+  const [editInitialTab, setEditInitialTab] = createSignal<ConnectionFormTab>("general");
   const [newConnectionDefaultFolderId, setNewConnectionDefaultFolderId] = createSignal<string | undefined>(undefined);
   const [newConnectionDefaultProtocol, setNewConnectionDefaultProtocol] = createSignal<string>("ssh");
   const [newApiCollectionId, setNewApiCollectionId] = createSignal<string | undefined>(undefined);
@@ -461,9 +463,12 @@ const App: Component = () => {
     onCleanup(() => window.removeEventListener("resize", keepTerminalUsable));
   });
 
+  const refreshTunnels = () => {
+    void api.listTunnels().then(setTunnelRuntimes).catch(error => console.error("[tunnels] refresh failed:", error));
+  };
+
   onMount(() => {
     if (!isTauriRuntime()) return;
-    const refreshTunnels = () => void api.listTunnels().then(setTunnelRuntimes).catch(error => console.error("[tunnels] refresh failed:", error));
     refreshTunnels();
     const timer = window.setInterval(refreshTunnels, 2000);
     onCleanup(() => window.clearInterval(timer));
@@ -1029,6 +1034,7 @@ const App: Component = () => {
     setNewConnectionDefaultProtocol(protocol || "ssh");
     if (protocol !== "api") setNewApiCollectionId(undefined);
     setEditingConnection(null);
+    setEditInitialTab("general");
     setShowForm(true);
     if (protocol === "api") void apiStore.load(true).catch(() => undefined);
   };
@@ -1052,9 +1058,10 @@ const App: Component = () => {
     apiStore.openSaved(record);
   };
 
-  const handleEdit = async (conn: ConnectionRecord) => {
+  const handleEdit = async (conn: ConnectionRecord, tab: ConnectionFormTab = "general") => {
     try {
       const config = await api.getConnectionConfig(conn.id);
+      setEditInitialTab(tab);
       setEditingConnection(config);
       setShowForm(true);
     } catch (error) {
@@ -1069,6 +1076,7 @@ const App: Component = () => {
       await connectionStore.loadConnections();
       setShowForm(false);
       setEditingConnection(null);
+      setEditInitialTab("general");
       if (mode === "save-connect") {
         const connection = connectionStore.state.connections.find(item => item.id === result.id);
         if (connection) void handleConnect(connection);
@@ -1097,6 +1105,7 @@ const App: Component = () => {
       });
       setShowForm(false);
       setEditingConnection(null);
+      setEditInitialTab("general");
       await apiStore.saveTab(tab.id);
       feedback.success(mode === "save-connect" ? "请求已保存并打开" : "请求已保存");
     } catch (error) {
@@ -1108,6 +1117,7 @@ const App: Component = () => {
   const handleCancel = () => {
     setShowForm(false);
     setEditingConnection(null);
+    setEditInitialTab("general");
   };
 
   const handleDelete = async (conn: ConnectionRecord) => {
@@ -1587,6 +1597,19 @@ const App: Component = () => {
             </Show>
           </div>
 
+          {/* 终端内联隧道条：仅当前 SSH 会话存在运行中/异常隧道时出现 */}
+          <Show keyed when={!assetListActive() && !apiActive() ? (activeSession()?.connection.protocol === "ssh" ? activeSession() : undefined) : undefined}>
+            {(session) => (
+              <TunnelStrip
+                connection={session.connection}
+                runtimes={tunnelRuntimes()}
+                onManage={() => { setTunnelConnection(session.connection); setShowTunnels(true); }}
+                onEdit={(connection) => void handleEdit(connection, "tunnel")}
+                onChanged={refreshTunnels}
+              />
+            )}
+          </Show>
+
           <Show when={tabContextMenu()}>
             <div
               class="tab-context-menu"
@@ -1720,6 +1743,20 @@ const App: Component = () => {
                 </div>
               )}
             </Show>
+
+            {/* 隧道面板挂在终端内容区内：只覆盖终端窗口，不越出到标签栏、右侧面板或状态栏 */}
+            <Show when={showTunnels() && (tunnelConnection() || activeSession()?.connection)}>
+              <TunnelPanel
+                connection={(tunnelConnection() || activeSession()!.connection)!}
+                onClose={() => { setShowTunnels(false); setTunnelConnection(null); }}
+                onEditConnection={(connection) => {
+                  setShowTunnels(false);
+                  setTunnelConnection(null);
+                  void handleEdit(connection, "tunnel");
+                }}
+                onChanged={refreshTunnels}
+              />
+            </Show>
           </div>
            <Show when={showCommandComposer() && !!activeSession() && !isDatabaseProtocol(activeSession()!.connection.protocol)}>
              <div class="command-composer-resizer" aria-hidden="true" onMouseDown={startComposerResize} />
@@ -1812,6 +1849,7 @@ const App: Component = () => {
           defaultFolderId={newConnectionDefaultFolderId()}
           defaultProtocol={newConnectionDefaultProtocol()}
           defaultApiCollectionId={newApiCollectionId()}
+          initialTab={editInitialTab()}
         />
       </Show>
 
@@ -1944,9 +1982,6 @@ const App: Component = () => {
             </div>
           </div>
         </div>
-      </Show>
-      <Show when={showTunnels() && (tunnelConnection() || activeSession()?.connection)}>
-        <TunnelPanel connection={(tunnelConnection() || activeSession()!.connection)!} onClose={() => { setShowTunnels(false); setTunnelConnection(null); }} />
       </Show>
       <Show when={showQuickSwitcher()}>
         <div class="quick-switcher-overlay" role="presentation" onClick={() => setShowQuickSwitcher(false)}>

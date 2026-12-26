@@ -34,9 +34,12 @@ interface ConnectionFormProps {
   defaultProtocol?: string;
   /** 从某个接口目录里新建请求时，默认选中该目录 */
   defaultApiCollectionId?: string;
+  /** 打开表单时默认定位的页签；仅 SSH 连接支持直接落在「隧道」 */
+  initialTab?: ConnectionFormTab;
 }
 
-type TabType = "general" | "tunnel" | "proxy" | "advanced";
+export type ConnectionFormTab = "general" | "tunnel" | "proxy" | "advanced";
+type TabType = ConnectionFormTab;
 
 const COLORS = ["#ff3b30", "#ff9500", "#ffcc00", "#34c759", "#32b4d4", "#2589e8", "#9b51e0", "#8e8e93"];
 const ENCODINGS = ["UTF-8", "GBK", "GB2312", "GB18030", "Big5", "Shift-JIS", "EUC-KR", "ISO-8859-1", "Windows-1252", "CP437"];
@@ -46,7 +49,11 @@ const databasePort = (protocol?: string) => DEFAULT_DATABASE_PORT[protocol || ""
 const protocolLabel = (protocol: string) => protocol === "highgo" ? "HighGo 瀚高数据库" : protocol === "postgresql" ? "PostgreSQL" : protocol === "mysql" ? "MySQL" : protocol === "local" ? "本地终端" : protocol === "api" ? "接口请求" : "SSH";
 
 export const ConnectionForm: Component<ConnectionFormProps> = (props) => {
-  const [activeTab, setActiveTab] = createSignal<TabType>("general");
+  const [activeTab, setActiveTab] = createSignal<TabType>(
+    props.initialTab === "tunnel" && (props.connection?.protocol || props.defaultProtocol || "ssh") === "ssh"
+      ? "tunnel"
+      : "general",
+  );
   const [testing, setTesting] = createSignal(false);
   const [testResult, setTestResult] = createSignal<string | null>(null);
   const [dbReport, setDbReport] = createSignal<DbTestReport | null>(null);

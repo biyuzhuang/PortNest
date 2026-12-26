@@ -492,30 +492,30 @@ export const AssetList: Component<AssetListProps> = (props) => {
   return (
     <section class="asset-workspace" onContextMenu={openContextMenu} onClick={closeMenus}>
       <div class="asset-toolbar">
-        <div class="asset-toolbar-title">
-          <span class="asset-list-icon"><Icon name="list" size={16} /></span>
-          <Show when={currentFolder()} fallback={<span class="asset-toolbar-heading">{filterTitle()}</span>}>
-            <div class="asset-breadcrumb" ref={breadcrumbRef} title={trail().map(node => node.name).join(" / ")}>
-              <button class="asset-breadcrumb-link" onClick={() => setFolderId(null)}>资产列表</button>
-              <For each={trail()}>
-                {(node, index) => (
-                  <>
-                    <span class="asset-breadcrumb-separator">/</span>
-                    <Show
-                      when={index() < trail().length - 1}
-                      fallback={<span class="asset-toolbar-heading" title={node.name}>{node.name}</span>}
-                    >
-                      <button class="asset-breadcrumb-link" onClick={() => setFolderId(node.id)}>{node.name}</button>
-                    </Show>
-                  </>
-                )}
-              </For>
-            </div>
-          </Show>
-        </div>
-        <span class="asset-toolbar-meta">{visibleFolders().length} 个目录 · {visibleConnections().length + visibleApiRequests().length} 个资产</span>
-        <div class="asset-selection" classList={{ "is-empty": selectedConnections().length === 0 && !selectedApiCount() }}>已选择 <strong>{selectedConnections().length + selectedApiCount()}</strong> 个资产</div>
-        <div class="asset-toolbar-actions">
+        <div class="asset-toolbar-row">
+          <div class="asset-toolbar-title">
+            <span class="asset-list-icon"><Icon name="list" size={16} /></span>
+            <Show when={currentFolder()} fallback={<span class="asset-toolbar-heading">{filterTitle()}</span>}>
+              <div class="asset-breadcrumb" ref={breadcrumbRef} title={trail().map(node => node.name).join(" / ")}>
+                <button class="asset-breadcrumb-link" onClick={() => setFolderId(null)}>资产列表</button>
+                <For each={trail()}>
+                  {(node, index) => (
+                    <>
+                      <span class="asset-breadcrumb-separator">/</span>
+                      <Show
+                        when={index() < trail().length - 1}
+                        fallback={<span class="asset-toolbar-heading" title={node.name}>{node.name}</span>}
+                      >
+                        <button class="asset-breadcrumb-link" onClick={() => setFolderId(node.id)}>{node.name}</button>
+                      </Show>
+                    </>
+                  )}
+                </For>
+              </div>
+            </Show>
+          </div>
+          <span class="asset-toolbar-meta">{visibleFolders().length} 个目录 · {visibleConnections().length + visibleApiRequests().length} 个资产</span>
+          <div class="asset-selection" classList={{ "is-empty": selectedConnections().length === 0 && !selectedApiCount() }}>已选择 <strong>{selectedConnections().length + selectedApiCount()}</strong> 个资产</div>
           <label class="asset-search">
             <Icon name="search" size={15} />
             <input
@@ -525,33 +525,35 @@ export const AssetList: Component<AssetListProps> = (props) => {
               placeholder="名称, 地址, 方法"
             />
           </label>
-          <button class="asset-icon-button" title="回到资产列表根目录" aria-label="回到资产列表根目录" onClick={() => { setFolderId(null); setQuery(""); }}>
-            <Icon name="home" size={16} />
-          </button>
-          <button class="asset-icon-button" title="刷新连接列表" aria-label="刷新连接列表" onClick={refreshAssets}>
-            <Icon name="refresh" size={16} />
-          </button>
-          <button class="asset-icon-button asset-ping-toggle" title="测试当前列表延迟" aria-label="测试当前列表延迟" onClick={refreshVisibleLatencies}>
-            <Icon name="activity" size={16} />
-          </button>
-          <button class="asset-icon-button asset-primary" title="新建终端连接" aria-label="新建终端连接" onClick={() => props.onNewConnection(folderId() ?? undefined)}>
-            <Icon name="plus" size={16} />
-          </button>
-          <button class="asset-icon-button asset-folder-add" title="新建文件夹" aria-label="新建文件夹" onClick={() => props.onNewFolder()}>
-            <Icon name="folder" size={16} />
-            <i>+</i>
-          </button>
-          <button
-            class={`asset-icon-button asset-ping-visibility ${showPing() ? "active" : ""}`}
-            title={showPing() ? "隐藏 Ping 延迟" : "显示 Ping 延迟"}
-            aria-label={showPing() ? "隐藏 Ping 延迟" : "显示 Ping 延迟"}
-            onClick={togglePingVisibility}
-          >
-            <Icon name={showPing() ? "eye" : "eyeOff"} size={16} />
-          </button>
-          <button class="asset-icon-button" title="更多操作" aria-label="更多操作" onClick={openMoreMenu}>
-            <Icon name="chevronDown" size={16} />
-          </button>
+          <div class="asset-toolbar-actions">
+            <button class="asset-icon-button" title="回到资产列表根目录" aria-label="回到资产列表根目录" onClick={() => { setFolderId(null); setQuery(""); }}>
+              <Icon name="home" size={16} />
+            </button>
+            <button class="asset-icon-button" title="刷新连接列表" aria-label="刷新连接列表" onClick={refreshAssets}>
+              <Icon name="refresh" size={16} />
+            </button>
+            <button class="asset-icon-button asset-ping-toggle" title="测试当前列表延迟" aria-label="测试当前列表延迟" onClick={refreshVisibleLatencies}>
+              <Icon name="activity" size={16} />
+            </button>
+            <button class="asset-icon-button asset-primary" title="新建终端连接" aria-label="新建终端连接" onClick={() => props.onNewConnection(folderId() ?? undefined)}>
+              <Icon name="plus" size={16} />
+            </button>
+            <button class="asset-icon-button asset-folder-add" title="新建文件夹" aria-label="新建文件夹" onClick={() => props.onNewFolder()}>
+              <Icon name="folder" size={16} />
+              <i>+</i>
+            </button>
+            <button
+              class={`asset-icon-button asset-ping-visibility ${showPing() ? "active" : ""}`}
+              title={showPing() ? "隐藏 Ping 延迟" : "显示 Ping 延迟"}
+              aria-label={showPing() ? "隐藏 Ping 延迟" : "显示 Ping 延迟"}
+              onClick={togglePingVisibility}
+            >
+              <Icon name={showPing() ? "eye" : "eyeOff"} size={16} />
+            </button>
+            <button class="asset-icon-button" title="更多操作" aria-label="更多操作" onClick={openMoreMenu}>
+              <Icon name="chevronDown" size={16} />
+            </button>
+          </div>
         </div>
       </div>
 

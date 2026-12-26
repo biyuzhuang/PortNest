@@ -607,20 +607,15 @@ select,
   border-color: var(--ui-line-strong);
 }
 .ssh-tunnel-grid label { font-size: var(--fs-115); }
-.tunnel-panel-actions button,
 .broadcast-select-actions button {
   border-radius: var(--r-sm);
   border-color: var(--ui-line-strong);
   background: var(--ui-surface);
 }
-.tunnel-panel-actions button:hover,
 .broadcast-select-actions button:hover {
   background: var(--ui-hover);
   color: var(--pn-blue);
 }
-.tunnel-runtime-row { border-bottom: 1px solid var(--ui-line); }
-.tunnel-runtime-row button { border-radius: var(--r-sm); background: var(--ui-primary); }
-.tunnel-runtime-row button.danger { background: var(--ui-danger); }
 .command-composer { border-top: 1px solid var(--ui-line); }
 .session-import-card { background: var(--ui-surface); border-color: var(--ui-line); }
 .session-import-card:hover { background: var(--ui-hover); }
