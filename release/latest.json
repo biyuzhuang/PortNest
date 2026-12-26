@@ -1,11 +1,11 @@
 {
-  "version": "0.9.1",
-  "notes": "界面与体验打磨：统一模块配色与组件细节契约，设置窗口纳入配色体系；正式启用标签栏五项偏好（中键关闭标签、后台标签有新输出时闪烁、多行标签、自动缩短标签、启动时恢复标签）；精简设置说明；会话标签改为描边轮廓、资产总量移入标题、导航轨激活项去除深色边、资产列表入口改为主页图标。另新增含 WebView2 的离线完整安装包，方便未安装 WebView2 的 Windows 10 机器安装。",
-  "pub_date": "2026-12-23T09:46:39Z",
+  "version": "0.9.2",
+  "notes": "SSH 隧道体验重构：工作台式管理面板按运行中/异常/已停止分组，中文类型标签、端口映射等宽显示并可复制，展示活动与累计连接数、失败原因及测试/启动/重试/编辑与忙碌态；未配置时提供示意图与一键跳转连接编辑的隧道页签；新增终端内联隧道条，存在运行中或异常隧道时以状态胶囊展示并支持轻量操作；面板改为非模态侧滑且只覆盖终端窗口，不压暗终端、保持可见可操作。另修复资产列表选中行后工具栏错行的问题。",
+  "pub_date": "2026-12-26T06:38:59Z",
   "platforms": {
     "windows-x86_64": {
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVlByRFRrV0cxeFZsdTB5ZkVHRU4zUWNjeFJMSTNobG5lVjhpV2dBS1M2SElTREdtck1iOHRpdko5SGZKRjJQWEcyWTVvSWVka2RsUkszYUJidmc4MldOdTJIRFhEOFFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MDE4MDM2CWZpbGU6UG9ydE5lc3RfMC45LjFfeDY0LXNldHVwLmV4ZQpuL0lOcUpsVzNxYSs5b3ltaEEzUW0wTG1sUlBIOENxdXlUNGNNUkorc0J3RVhXeUlhMFNJNTVLNlVnTy9IZXpwU3hqRUdrL3NybHhSU3ZhU2lYR3pDUT09Cg==",
-      "url": "https://github.com/biyuzhuang/PortNest/releases/download/v0.9.1/PortNest_0.9.1_x64-setup.exe"
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVUVlByRFRrV0cxeFR4bndVWml0eVkwUy9tVy9JRW1BOGdoK21PdEFVbUxsTitITDRCNUxmeEU2TVVKR3BUV0dXblZIVUFzZThkbFVQaThFcUU5U2dLWmxvK290c0ZwbFF3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjY2NTE4CWZpbGU6UG9ydE5lc3RfMC45LjJfeDY0LXNldHVwLmV4ZQpvdEhLUDZoUW9LU1hQajZVZFRXc0RyTUtyOTJNQkxlUGQ0NnU0dmEyQ1RveUVNWmsrd1VDV1RKVkc0dnVhREZMamNXQUxqZHNDd3RqajNiUkVyZ2dDZz09Cg==",
+      "url": "https://github.com/biyuzhuang/PortNest/releases/download/v0.9.2/PortNest_0.9.2_x64-setup.exe"
     }
   }
 }
